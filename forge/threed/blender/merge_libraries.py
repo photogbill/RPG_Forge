@@ -62,7 +62,7 @@ def merge(out: str, sources: list[str]) -> dict:
         tr.mute = True
     os.makedirs(os.path.dirname(os.path.abspath(out)) or ".", exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_animations=True,
-                              export_animation_mode="NLA_TRACKS", export_force_sampling=True)
+                              export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_draco_mesh_compression_enable=False)
     sheet = {"_about": "Motions in this joined library and the file each came from (forge merge_libraries.py).",
              "sources": [os.path.basename(s) for s in sources], "motions": taken}
     with open(os.path.splitext(out)[0] + ".json", "w", encoding="utf-8") as f:

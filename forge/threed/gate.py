@@ -346,6 +346,20 @@ def face_height(picture, m: np.ndarray, top: int, neck: int, cx: int, H: int, si
 
 
 def judge(picture, entry: dict, cfg: dict | None = None) -> dict:
+    from . import judge as _judge                      # BUILD 131 Part 2: alone, whole and standing, for everything
+    jj = _judge.picture(picture, entry, cfg)
+    body = entry.get("kind") in (None, "body", "people", "principal", "named", "crowd") or \
+        entry.get("tier") in ("principal", "named", "crowd")
+    if not body:
+        return {"ok": jj["ok"], "lines": jj["lines"], "measures": jj["measures"], "expects": {}}
+    out = _judge_body(picture, entry, cfg)
+    out["lines"] = out["lines"] + [ln for ln in jj["lines"] if "standing" in ln or not jj["ok"]]
+    out["ok"] = bool(out["ok"] and jj["ok"])
+    out["measures"] = {**out.get("measures", {}), "judge": jj["measures"]}
+    return out
+
+
+def _judge_body(picture, entry: dict, cfg: dict | None = None) -> dict:
     s = settings(cfg)
     exp = expectations(entry)
     mz = measure(picture)

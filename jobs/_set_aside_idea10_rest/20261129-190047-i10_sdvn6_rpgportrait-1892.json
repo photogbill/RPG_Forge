@@ -1,0 +1,25 @@
+{
+ "control": {
+  "image": "D:\\Turing Accords Game\\Claude outputs\\game_camera.png",
+  "strength": 0.85,
+  "type": "canny"
+ },
+ "denoise": 0.9,
+ "init": "D:\\Turing Accords Game\\Claude outputs\\game_camera.png",
+ "priority": 90,
+ "prompt": "Fantastic Realism, high definition highly detailed fine art painting of a stone and weathered timber house with deep violet solar panel roofs and a brass observatory dome on a round stone tower, seen from a high three-quarter view at blue hour, warm lamplight glowing in every window and spilling onto the ground, the land around it gently rolling and uneven, a lush lawn of real grass blades with clover, wildflowers and patches of worn earth, ferns, hostas and weeds growing along the base of every wall, a gravel drive with a raised stone curb and grass creeping over its edge, a flagstone path with moss between the stones leading to a round stone pond with still water, scattered fallen leaves, small solar garden lights glowing along the path, low mist lying in the hollows of the lawn, long soft shadows, crisp fine detail on stone, wood grain and glass",
+ "seed": 949228216,
+ "type": "repaint",
+ "checkpoint": "SDVN6-RealXL-Detailface.safetensors",
+ "loras": [
+  {
+   "name": "rpg_portrait.safetensors",
+   "strength": 0.7
+  }
+ ],
+ "name": "i10_sdvn6_rpgportrait",
+ "batch": "look/idea10_sweep",
+ "submitted_by": "Claude Fable",
+ "id": "20261129-190047-i10_sdvn6_rpgportrait-1892",
+ "submitted_at": "2026-11-29T19:00:47"
+}

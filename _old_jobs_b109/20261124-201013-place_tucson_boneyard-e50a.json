@@ -1,0 +1,16 @@
+{
+ "type": "compile_place",
+ "name": "place_tucson_boneyard",
+ "place": "games/turing_accords/places/tucson_boneyard.place.json",
+ "game": "turing_accords",
+ "out": "D:\\Turing Accords Game\\project\\assets\\stages\\tucson_boneyard",
+ "hold": true,
+ "priority": 5,
+ "id": "20261124-201013-place_tucson_boneyard-e50a",
+ "submitted_at": "2026-11-24T20:10:13",
+ "started_at": "2026-11-24T20:18:37",
+ "worker": {
+  "pid": 90828,
+  "host": "research"
+ }
+}

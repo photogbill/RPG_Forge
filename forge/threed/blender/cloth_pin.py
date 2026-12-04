@@ -117,7 +117,7 @@ try:
     for mat in cloth.data.materials:
         if mat is not None:
             mat.name = NAME + "_material"
-    bpy.ops.export_scene.gltf(filepath=out_p, export_format="GLB", export_animations=True, export_skins=True)
+    bpy.ops.export_scene.gltf(filepath=out_p, export_format="GLB", export_animations=True, export_skins=True, export_draco_mesh_compression_enable=False)
     say({"mesh": NAME, "pinned": pinned, "free": free, "pin_bones": [b.name for b in bones.values()],
          "spine": spine.name if spine is not None else None, "size_m": {"width": round(width * 1.25, 3), "height": round(h, 3)}})
 except Exception as e:  # noqa: BLE001

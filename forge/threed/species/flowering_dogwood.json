@@ -35,7 +35,34 @@
    0.3,
    0.27,
    0.25
-  ]
+  ],
+  "crown_shape": "round_spreading",
+  "level": 0.35,
+  "air": 0.55
  },
- "_by": "BUILD 98 Part 7, Claude Opus 2026-11-21 (\u25c6 numbers: Fable or William tune them in the Trees tab; every species is shown on one sheet beside its real reference before it is used)"
+ "_by": "BUILD 98 Part 7, Claude Opus 2026-11-21 (◆ numbers: Fable or William tune them in the Trees tab; every species is shown on one sheet beside its real reference before it is used)",
+ "season": {
+  "spring": {
+   "blossom": "bract",
+   "blossom_share": 0.85,
+   "leaf_share": 0.3
+  },
+  "autumn": {
+   "sprig_green": [
+    150,
+    40,
+    46
+   ],
+   "fruit": [
+    196,
+    30,
+    30
+   ],
+   "fruit_share": 0.3
+  },
+  "winter": {
+   "bare": true
+  }
+ },
+ "_build99": "BUILD 99 Part 1, Claude Opus 2026-11-23: crown_shape, leaf and seasons (◆ numbers; Fable or William tune them in the Trees tab). Not looked at beside a reference yet: the world queue holds what it grows until it is."
 }

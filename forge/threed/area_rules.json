@@ -88,35 +88,35 @@
     15,
     30
    ],
-   "largest_empty_m": 2.5
+   "largest_empty_m": 3.0
   },
   "interior_home": {
    "per_100m2": [
-    20,
+    18,
     35
    ],
-   "largest_empty_m": 2
+   "largest_empty_m": 3.0
   },
   "interior_bar": {
    "per_100m2": [
     20,
     35
    ],
-   "largest_empty_m": 2
+   "largest_empty_m": 3.0
   },
   "interior_workshop": {
    "per_100m2": [
     20,
     35
    ],
-   "largest_empty_m": 2.5
+   "largest_empty_m": 3.0
   },
   "interior": {
    "per_100m2": [
     15,
     30
    ],
-   "largest_empty_m": 2.5
+   "largest_empty_m": 3.0
   },
   "ruin": {
    "per_100m2": [
@@ -163,7 +163,24 @@
    ],
    "largest_empty_m": 9,
    "_why": "a station's forecourt under and around its canopy: the pumps are the plan's, the lanes stay open for cars; the ice chest, propane cage, air pump and bins at its edges"
-  }
+  },
+  "interior_civic": {
+   "per_100m2": [
+    10,
+    20
+   ],
+   "largest_empty_m": 3.5,
+   "_why": "BUILD 100 (◆ Opus): a school's or a town hall's rooms: rows of desks, benches, lockers along the walls; more floor kept open than a shop."
+  },
+  "interior_workroom": {
+   "per_100m2": [
+    15,
+    30
+   ],
+   "largest_empty_m": 3.0,
+   "_why": "BUILD 100 (◆ Opus): a room someone works in (a bench room, a radio shack, a maker's workshop); a barn or a shed stays 'workshop'."
+  },
+  "_interior_note": "BUILD 100 (◆ Opus, after laying nine rooms): indoors the walk from the door to every anchor (1 m wide), the anchors themselves and the postcard's sight line to the hero thing are kept clear by rule, and those alone open 2.5–3 m stretches; the indoor 'largest empty' is 3 m (3.5 m for a school's rooms). Home density 18 (was 20): a farmhouse room with its walk kept is full at 18 a 100 m². Fable tunes."
  },
  "repeats": {
   "per_view": 2,

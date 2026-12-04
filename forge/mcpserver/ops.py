@@ -219,9 +219,13 @@ def _status(c: Ctx, inp: dict) -> dict:
         counts: dict = {}
         for e in items:
             counts[e["shown"]] = counts.get(e["shown"], 0) + 1
+        from ..threed import hybrid
         return {"running": ls.get("running"), "step": ls.get("step"), "item": ls.get("item"), "counts": counts,
                 "to_make": est["to_make"], "hours_left": round(est["seconds"] / 3600, 1), "time_left": est["words"],
-                "under_a_day": est["seconds"] < 24 * 3600}
+                "under_a_day": est["seconds"] < 24 * 3600,
+                "hybrid": hybrid.summary(items, c.cfg),             # BUILD 99: "hybrid: 1 waiting, ~2 h"
+                "last_stop": ls.get("last_stop"),                   # BUILD 99: why it last stopped, and the gap
+                "paused": (world.world_dir(c.cfg, c.gid) / "PAUSED").exists()}
     part("world_queue", _world)
 
     def _clock():
@@ -555,6 +559,9 @@ def _approvals_dry(c: Ctx, inp: dict) -> dict:
         return needs_approval(f"{c.who} may not approve here", "3D -> World list / Art -> Review & approve")
     p = approve_all.plan(c.cfg, c.gid, inp["page"])
     n = p["count"]
+    if inp.get("except"):  # BUILD 131 Part 3: everything on the page except these
+        from ..suite import reviewsheet
+        inp = {**inp, "ids": reviewsheet.resolve_ids(c.cfg, c.gid, inp["page"], inp.get("ids"), inp["except"])}
     if inp.get("ids"):   # Fable 2026-11-20: the dry run used to ignore `ids` and report the whole page
         want = set(str(i) for i in inp["ids"])
         if inp["page"] == "review":
@@ -567,9 +574,16 @@ def _approvals_dry(c: Ctx, inp: dict) -> dict:
 
 @op("approvals.all", "change", "Approve everything here (BUILD 78) on a page, signed '<you>, for William'. Only Claude "
     "Fable, and only while William's setting allows it.", {"page": "required: world | review",
-                                                            "ids": "optional: only these"}, dry=_approvals_dry)
+                                                            "ids": "optional: only these",
+                                                            "except": "optional: everything on the page but these "
+                                                                      "(approvals.sheet shows them)"}, dry=_approvals_dry)
 def _approvals_all(c: Ctx, inp: dict) -> dict:
     from ..suite import approve_all
+    if inp.get("except"):  # BUILD 131 Part 3
+        from ..suite import reviewsheet
+        inp = {**inp, "ids": reviewsheet.resolve_ids(c.cfg, c.gid, inp["page"], inp.get("ids"), inp["except"])}
+        if not inp["ids"]:
+            return done({"message": "nothing left on the page once those are taken out"})
     try:
         if inp["page"] == "world":
             r = approve_all.world_approve_all(c.cfg, c.gid, c.who, inp.get("ids"))
@@ -708,6 +722,35 @@ def _places_pictures(c: Ctx, inp: dict) -> dict:
                                     c.who), "3D -> Places")
 
 
+def _paint_source_dry(c: Ctx, inp: dict) -> dict:
+    from ..suite import paint_source, places3d
+    from ..threed import world
+    pid = world.slug(str(inp["place"]))
+    maps = places3d._stage_maps(places3d._adapter(c.cfg, c.gid)).get(pid, [])
+    if not maps:
+        return error("not_found", f"no stage map shows {pid!r}", "places.list shows the ids")
+    why = paint_source.busy(c.cfg, c.gid)
+    return {"status": "dry_run", "would": f"take the paint source of {maps[0]} ({', '.join(inp.get('cameras') or paint_source.CAMERAS)})"
+            + (f" — but not now: {why}" if why else ""), "files_written": 0}
+
+
+@op("places.paint_source", "change", "BUILD 126: take the pictures to paint from of a place — the game's paint-source still "
+    "(flat light, no haze, no lens, nobody in it), with the engine's depth and a picture of what each pixel is, from the "
+    "walking camera ('walk') and straight down in 20 m tiles ('ground'). Runs in the background, one place at a time, and "
+    "answers with the folder (out/paint_source/<game>/<place>/); refuses while another still or the world queue has the card.",
+    {"place": "required: the place id (its stage's)", "cameras": "optional: ['walk', 'ground'] (both by default)"},
+    dry=_paint_source_dry)
+def _places_paint_source(c: Ctx, inp: dict) -> dict:
+    from ..suite import paint_source
+    from ..suite.threed import ThreeDRefused
+    try:
+        r = paint_source.run(c.cfg, c.gid, str(inp["place"]), inp.get("cameras"), c.who)
+    except ThreeDRefused as e:
+        return refused(str(e), "3D -> Places")
+    r["folder"] = c.rel(Path(r["folder"]))
+    return _act_answer(r, "3D -> Places")
+
+
 @op("areas.check", "read", "Check an area (BUILD 83 Part B): delivered (no stand-ins left) and its people described so far; "
     "the other checks say 'not built yet'. Writes only its report (out/areas/<game>/<place>/report.md).",
     {"place": "required"})
@@ -829,6 +872,58 @@ def _clock_status(c: Ctx, inp: dict) -> dict:
         d["alive"] = d.get("step") != "stopped" and time.time() - float(d.get("beat") or 0) < 120
     return done({"heartbeat": d or None, "world_queue": world.launcher_state(c.cfg, c.gid),
                  "note": None if d else "never started: William double-clicks art_around_the_clock.bat"})
+
+
+# ------------------------------------------------------------------------------------------------ BUILD 99
+@op("art.pause", "change", "Pause the art so William can use the graphics card: the world queue finishes the thing in hand "
+    "(or parks it at once with now: true, spending no try), ComfyUI puts its models away, and art around the clock waits. "
+    "Recorded as 'paused by William'. Answers once the queue has stopped (up to wait_minutes).",
+    {"now": "optional: true parks the thing in hand at once", "wait_minutes": "optional (default 2 here; the .bat waits 25)"},
+    needs_who=True)
+def _art_pause(c: Ctx, inp: dict) -> dict:
+    from .. import art_pause
+    lines: list[str] = []
+    r = art_pause.pause(c.cfg, c.gid, now=bool(inp.get("now")), who=c.who or "William",
+                        wait_minutes=float(inp.get("wait_minutes") or 2), say=lines.append)
+    return done({**r, "lines": lines})
+
+
+@op("art.resume", "change", "Carry on after a pause: PAUSED is taken away, the launcher takes the world queue up again "
+    "(it is started in its own window on William's PC when it is not running).", {}, needs_who=True)
+def _art_resume(c: Ctx, inp: dict) -> dict:
+    from .. import art_pause
+    lines: list[str] = []
+    return done({**art_pause.resume(c.cfg, c.gid, who=c.who or "William", say=lines.append), "lines": lines})
+
+
+@op("trees.sheets", "read", "Every species sheet: its crown shape, its seasons, its reference, and whether it has been "
+    "looked at beside its reference (the world queue holds a grown tree until its sheet is).")
+def _trees_sheets(c: Ctx, inp: dict) -> dict:
+    from ..threed import trees
+    gdir = cfgmod.path_of(c.cfg, "games") / c.gid
+    return done({"sheets": [{"name": s["name"], "where": s["where"],
+                             "crown_shape": (s.get("numbers") or {}).get("crown_shape") or "ellipsoid",
+                             "seasons": trees.seasons(s), "reference": s.get("reference"),
+                             "looked_at": trees.looked_at(s)} for s in trees.sheets(gdir)]})
+
+
+@op("trees.looked_at", "change", "Mark a species sheet as looked at beside its reference (Claude Fable or William only) and "
+    "send every tree the world queue held for it on to Review & approve.", {"species": "required"}, needs_who=True)
+def _trees_looked_at(c: Ctx, inp: dict) -> dict:
+    from ..threed import world
+    who = c.who or ""
+    if not any(n in who for n in ("Fable", "William", "Bill")):
+        return error("refused", "only Claude Fable or William marks a species as looked at (BUILD 99)",
+                     "ask Fable or William to look at the sheet")
+    return done(world.sheet_looked_at(c.cfg, c.gid, str(inp["species"]), who))
+
+
+@op("world.to_hybrid", "change", "Move things whose making ran out of memory on the card alone to the hybrid lane (CPU/GPU, "
+    "full resolution) — they are never tried on the card alone again.", {"ids": "required: a list of ids"}, needs_who=True)
+def _world_to_hybrid(c: Ctx, inp: dict) -> dict:
+    from ..threed import world
+    ids = inp.get("ids") or []
+    return done(world.to_hybrid(c.cfg, c.gid, ids if isinstance(ids, list) else [ids], c.who))
 
 
 # ------------------------------------------------------------------------------------------------ safe retries

@@ -1,6 +1,6 @@
 {
  "name": "sweet_cherry",
- "about": "A fruiting sweet cherry (\u2726 William's list): taller and more upright than the flowering kind, a straight trunk with shiny banded red-grey bark, an oval crown.",
+ "about": "A fruiting sweet cherry (✦ William's list): taller and more upright than the flowering kind, a straight trunk with shiny banded red-grey bark, an oval crown.",
  "numbers": {
   "height": 8.5,
   "trunk_radius": 0.24,
@@ -35,7 +35,35 @@
    0.42,
    0.3,
    0.28
-  ]
+  ],
+  "crown_shape": "vase",
+  "air": 0.5
  },
- "_by": "BUILD 98 Part 7, Claude Opus 2026-11-21 (\u25c6 numbers: Fable or William tune them in the Trees tab; every species is shown on one sheet beside its real reference before it is used)"
+ "_by": "BUILD 98 Part 7, Claude Opus 2026-11-21 (◆ numbers: Fable or William tune them in the Trees tab; every species is shown on one sheet beside its real reference before it is used)",
+ "season": {
+  "spring": {
+   "blossom": "white",
+   "blossom_share": 0.85,
+   "leaf_share": 0.3
+  },
+  "summer": {
+   "fruit": [
+    150,
+    18,
+    30
+   ],
+   "fruit_share": 0.5
+  },
+  "autumn": {
+   "sprig_green": [
+    196,
+    120,
+    50
+   ]
+  },
+  "winter": {
+   "bare": true
+  }
+ },
+ "_build99": "BUILD 99 Part 1, Claude Opus 2026-11-23: crown_shape, leaf and seasons (◆ numbers; Fable or William tune them in the Trees tab). Not looked at beside a reference yet: the world queue holds what it grows until it is."
 }

@@ -26,6 +26,16 @@ none of it grows exactly the tree it grew before (the same seed gives the same t
                canes    an ocotillo: a spray of long thin canes from one foot, red flower spikes at the tips
                rosette  a yucca: a trunk, a skirt of dead blades, one or more heads of sword leaves, a flower stalk
              These carry their colours on the mesh itself (no leaf cards, no bark picture).
+
+BUILD 99 part 1 — crowns with a shape (tree_form.py, beside this file). A sheet may say crown_shape (cone, tiers, columnar,
+vase, round_spreading, weeping, multi_stem); the free room is sampled inside that outline and the wood follows it. A sheet
+without crown_shape (or with "ellipsoid") grows exactly the tree it grew before. Also new, all off unless a sheet asks:
+  fluting, flutes, flute_height   a fluted, buttressed foot (a dawn redwood's)
+  bark_peel, peel_colour          curls of peeling bark (a river birch's), as vertex colour on the wood
+  bark_maps                       measured bark pictures ({"albedo", "normal", "roughness"}) instead of the one bark colour
+  --sprig / --blossom-sprig       leaf and blossom cards painted by the forge (or William's own leaf cards)
+  the sheet's "_look"             what the season puts on the tree (forge/threed/trees.py writes it): bare, a share of the
+                                  leaf cards, blossom cards and how many
 """
 from __future__ import annotations
 
@@ -36,6 +46,9 @@ from pathlib import Path
 import bpy
 import numpy as np
 from mathutils import Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tree_form  # noqa: E402  (BUILD 99: shaped crowns; pure numpy, beside this file)
 
 try:                                            # Blender's own Python has numpy but not scipy
     from scipy.spatial import cKDTree
@@ -101,6 +114,33 @@ LINDEN = {
     "blade_width": 0.028,      # metres
     "skirt": 0.55,             # how far down the trunk the dead blades hang, as a share of the trunk
     "stalk": 2.2,              # metres of flower stalk above a head (0 = none)
+    # BUILD 99 part 1 — the crown's shape (tree_form.py); "ellipsoid" grows exactly as before
+    "crown_shape": "ellipsoid",  # ellipsoid | cone | tiers | columnar | vase | round_spreading | weeping | multi_stem
+    "cone_power": 0.9,         # cone: how the outline narrows (1 = straight sides, less = fuller)
+    "whorls": 0,               # tiers: how many level whorls (0 = from whorl_gap)
+    "whorl_gap": 0.0,          # tiers: metres between whorls (0 = spread over the crown)
+    "whorl_thickness": 0.0,    # tiers: how thick a whorl's plate of foliage is (0 = 0.38 of the gap)
+    "limbs_per_whorl": 5,      # tiers: limbs leaving the trunk at each whorl
+    "foliage": None,           # plumes (foliage along each limb: cone, tiers) | masses (the crown's masses of leaf)
+    "plume_width": None,       # plumes: how wide a limb's plume of foliage is toward its tip (m)
+    "plume_flat": None,        # plumes: a plume's height as a share of its width
+    "plates": None,            # tiers: true = solid plates of foliage instead of a plume a limb
+    "stems": 0,                # trunks from the ground (0 = the shape's own: three for multi_stem, else one)
+    "stem_lean": (8, 22),      # multi_stem: degrees each stem leans out
+    "weep": 0.0,               # weeping: metres the strands hang from the twig ends
+    "excurrent": None,         # one leader to the top (the shape's own choice when not said)
+    "up_pull": None,           # how much twigs reach upward as they grow (the shape's own when not said)
+    "level": None,             # how much twigs keep level (tiers)
+    "air": None,               # how much room is left between the masses of leaf
+    "limb_len": None,          # heavy limbs' reach, as a share of the crown's radius there
+    "evergreen": None,         # true: winter keeps its leaves
+    "fluting": 0.0,            # a fluted foot: how deep the grooves (share of the radius)
+    "flutes": 9,               # how many grooves round the foot
+    "flute_height": 2.5,       # metres over which the fluting dies away
+    "bark_peel": 0.0,          # share of the bark peeling (a river birch: about 0.35)
+    "peel_colour": (0.55, 0.36, 0.24),     # the peeled curls' colour (linear)
+    "bark_maps": None,         # {"albedo": path, "normal": path, "roughness": path, "tile_m": 0.6}: measured bark
+    "leaf_image": None,        # William's own leaf card (the forge finds it and hands it in as --sprig)
 }
 SPRIG_GREEN = {"heart": (70, 140, 46), "oval": (44, 92, 40), "delta": (80, 150, 50), "lance": (60, 126, 44),
                "feather": (98, 134, 72), "scale": (42, 84, 52)}
@@ -249,9 +289,12 @@ def chains(par, r, kids):
     return out
 
 
-def wood_mesh(nodes, r, runs, rng, flare: float = 0.85, flare_height: float = 0.55):
-    """Tubes along every run; sides by thickness; a flare with buttress roots at the foot. Returns verts, faces, uvs."""
+def wood_mesh(nodes, r, runs, rng, flare: float = 0.85, flare_height: float = 0.55, extra: dict | None = None):
+    """Tubes along every run; sides by thickness; a flare with buttress roots at the foot. Returns verts, faces, uvs — and,
+    when `extra` (a sheet asking for fluting or peeling bark, BUILD 99) is given, the wood's vertex colours too."""
     V, F, UV = [], [], []
+    COL = [] if extra else None
+    flute = bool(extra) and float(extra.get("fluting") or 0) > 0
     phase = rng.uniform(0, math.tau)
     for run in runs:
         pts = nodes[run]
@@ -260,6 +303,8 @@ def wood_mesh(nodes, r, runs, rng, flare: float = 0.85, flare_height: float = 0.
             continue
         rad[0] = min(rad[0], rad[1] * 1.15)                                   # a side branch starts at its own thickness
         sides = 16 if rad.max() > 0.3 else 10 if rad.max() > 0.1 else 6 if rad.max() > 0.04 else 4
+        if flute and run[0] == 0 and rad.max() > 0.1:
+            sides = 32                                                        # enough sides for the grooves to read
         tang = np.gradient(pts, axis=0)
         tang /= np.linalg.norm(tang, axis=1)[:, None]
         ref = np.array([1.0, 0, 0]) if abs(tang[0][0]) < 0.9 else np.array([0, 1.0, 0])
@@ -279,13 +324,20 @@ def wood_mesh(nodes, r, runs, rng, flare: float = 0.85, flare_height: float = 0.
                 if run[0] == 0:                                               # the trunk: flare and buttress roots
                     rr *= 1 + flare * math.exp(-max(z, 0) / flare_height) + 0.30 * math.exp(-max(z, 0) / 0.9) * math.sin(5 * a + phase)
                     rr *= 1 + 0.035 * math.sin(9 * a + z * 1.7)                # old bark is never round
+                    if flute:
+                        rr *= tree_form.trunk_radius_factor(extra, z, a, phase)
                 V.append(pts[k] + (nrm * math.cos(a) + bn * math.sin(a)) * rr)
                 UV.append((s / sides, along))
+                if COL is not None:
+                    COL.append(tuple(tree_form.bark_peel_colour(extra, along, a, rad[k], extra.get("bark") or (0.44, 0.40, 0.33)))
+                               + (1.0,))
         for k in range(len(pts) - 1):
             for s in range(sides):
                 a0 = base + k * sides + s
                 a1 = base + k * sides + (s + 1) % sides
                 F.append((a0, a1, a1 + sides, a0 + sides))
+    if COL is not None:
+        return np.array(V), F, UV, COL
     return np.array(V), F, UV
 
 
@@ -444,16 +496,25 @@ def sprig_texture(path: Path, rng: np.random.Generator, size: int = 768, leaf: s
     return path
 
 
-def build(sp: dict, seed: int, out_dir: Path, name: str, bare: bool = False):
+def build(sp: dict, seed: int, out_dir: Path, name: str, bare: bool = False, look: dict | None = None,
+          sprig: str | None = None, blossom_sprig: str | None = None):
     rng = np.random.default_rng(seed)
     if sp.get("form", "broadleaf") != "broadleaf":
         return build_plant(sp, rng, bare)
-    nodes, par, masses = grow(sp, rng)
+    look = dict(look or {})
+    shaped = tree_form.shape_of(sp) != "ellipsoid"
+    if shaped:
+        nodes, par, masses, _limbs = tree_form.grow_shaped(sp, rng, nearest)
+    else:
+        nodes, par, masses = grow(sp, rng)
     r, kids = thickness(nodes, par, sp)
     runs = chains(par, r, kids)
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
-    V, F, UV = wood_mesh(nodes, r, runs, rng, float(sp.get("flare", 0.85)), float(sp.get("flare_height", 0.55)))
+    extra = sp if (float(sp.get("fluting") or 0) > 0 or float(sp.get("bark_peel") or 0) > 0) else None
+    got = wood_mesh(nodes, r, runs, rng, float(sp.get("flare", 0.85)), float(sp.get("flare_height", 0.55)), extra=extra)
+    V, F, UV = got[:3]
+    WCOL = got[3] if len(got) > 3 else None
     wood = bpy.data.meshes.new("wood")
     wood.from_pydata(V.tolist(), [], F)
     uv = wood.uv_layers.new(name="UVMap")
@@ -462,19 +523,37 @@ def build(sp: dict, seed: int, out_dir: Path, name: str, bare: bool = False):
     for p in wood.polygons: p.use_smooth = True
     wood_ob = bpy.data.objects.new("M_bark", wood)
     bpy.context.scene.collection.objects.link(wood_ob)
-    wood.materials.append(bark_material(sp.get("bark", (0.44, 0.40, 0.33))))
+    if WCOL is not None:                                      # BUILD 99: peeling bark, carried as the wood's vertex colour
+        wc = wood.color_attributes.new(name="Col", type="FLOAT_COLOR", domain="POINT")
+        wc.data.foreach_set("color", [c for rgba in WCOL for c in rgba])
+    if sp.get("bark_maps"):
+        wood.materials.append(bark_maps_material(sp["bark_maps"], WCOL is not None))
+    elif WCOL is not None:
+        wood.materials.append(bark_colour_material())
+    else:
+        wood.materials.append(bark_material(sp.get("bark", (0.44, 0.40, 0.33))))
 
-    stats = {"nodes": len(nodes), "wood_tris": len(F) * 2, "leaf_tris": 0, "cards": 0}
+    stats = {"nodes": len(nodes), "wood_tris": len(F) * 2, "leaf_tris": 0, "cards": 0,
+             **({"crown_shape": tree_form.shape_of(sp)} if shaped else {}), **({"season": look["season"]} if look.get("season") else {})}
+    bare = bare or bool(look.get("bare"))
     if not bare:
         tex = out_dir / f"{name}_sprig.png"
         leaf_kind = str(sp.get("leaf") or "heart")
-        try:
-            sprig_texture(tex, np.random.default_rng(7), leaf=leaf_kind)
-        except ImportError:                       # a Blender Python without PIL: the same sprig, painted once and kept
+        if sprig and Path(sprig).exists():                    # BUILD 99: painted by the forge, or William's own card
             import shutil
-            kept = Path(__file__).with_name(f"sprig_{leaf_kind}.png")
-            shutil.copyfile(kept if leaf_kind != "heart" and kept.exists() else Path(__file__).with_name("sprig_broadleaf.png"), tex)
+            if Path(sprig).resolve() != tex.resolve():
+                shutil.copyfile(sprig, tex)
+        else:
+            try:
+                sprig_texture(tex, np.random.default_rng(7), leaf=leaf_kind)
+            except ImportError:                       # a Blender Python without PIL: the same sprig, painted once and kept
+                import shutil
+                kept = Path(__file__).with_name(f"sprig_{leaf_kind}.png")
+                shutil.copyfile(kept if leaf_kind != "heart" and kept.exists() else Path(__file__).with_name("sprig_broadleaf.png"), tex)
         LV, LF, LUV, LCOL, LNRM = leaf_cards(nodes, par, r, kids, sp, rng, masses)
+        BL = None
+        if look.get("blossom") or float(look.get("leaf_share", 1.0)) < 1.0:
+            LV, LF, LUV, LCOL, LNRM, BL = split_cards(LV, LF, LUV, LCOL, LNRM, look, seed)
         leaf = bpy.data.meshes.new("leaves")
         leaf.from_pydata(LV.tolist(), [], LF)
         uv = leaf.uv_layers.new(name="UVMap")
@@ -487,7 +566,53 @@ def build(sp: dict, seed: int, out_dir: Path, name: str, bare: bool = False):
         leaf.materials.append(leaf_material(tex))
         stats["leaf_tris"] = len(LF) * 2
         stats["cards"] = len(LF)
+        if BL is not None and len(BL[1]) and blossom_sprig and Path(blossom_sprig).exists():
+            bv, bf, buv, bcol, bnrm = BL
+            bme = bpy.data.meshes.new("blossom")
+            bme.from_pydata(bv.tolist(), [], bf)
+            buvl = bme.uv_layers.new(name="UVMap")
+            buvl.data.foreach_set("uv", [c for pair in buv for c in pair])
+            bc = bme.color_attributes.new(name="Col", type="FLOAT_COLOR", domain="POINT")
+            bc.data.foreach_set("color", [c for rgba in bcol for c in rgba])
+            bme.normals_split_custom_set_from_vertices(bnrm.tolist())
+            bob = bpy.data.objects.new("N_blossom", bme)
+            bpy.context.scene.collection.objects.link(bob)
+            import shutil
+            btex = out_dir / f"{name}_blossom.png"
+            if Path(blossom_sprig).resolve() != btex.resolve():
+                shutil.copyfile(blossom_sprig, btex)
+            bme.materials.append(leaf_material(btex, "blossom"))
+            stats["blossom_cards"] = len(bf)
+            stats["leaf_tris"] += len(bf) * 2
     return stats
+
+
+def split_cards(V, F, UV, COL, NRM, look: dict, seed: int):
+    """BUILD 99: a season's share of the leaf cards (spring's cherry is mostly blossom), and blossom cards on a share of
+    the places a leaf card stood. Its own random numbers, so the wood and the leaf cards kept are those of the same seed."""
+    rng = np.random.default_rng(int(seed) * 7919 + 99)
+    n = len(F)
+    if n == 0:
+        return V, F, UV, COL, NRM, None
+    keep_leaf = rng.uniform(0, 1, n) < float(look.get("leaf_share", 1.0))
+    blossom = (rng.uniform(0, 1, n) < float(look.get("blossom_share") or 0.0)) if look.get("blossom") else np.zeros(n, bool)
+
+    def take(mask, light: bool):
+        idx = np.where(mask)[0]
+        vv, ff, uu, cc, nn = [], [], [], [], []
+        for j, q in enumerate(idx):
+            a = 4 * int(q)
+            vv += list(V[a:a + 4]); uu += UV[a:a + 4]; nn += list(NRM[a:a + 4])
+            col = COL[a:a + 4]
+            if light:                       # blossom keeps its own white or pink: only the mass's light, not its green
+                col = [(max(c[0], c[1], c[2]) * 0.9,) * 3 + (1.0,) for c in col]
+            cc += col
+            ff.append((4 * j, 4 * j + 1, 4 * j + 2, 4 * j + 3))
+        return np.array(vv).reshape(-1, 3), ff, uu, cc, np.array(nn).reshape(-1, 3)
+
+    leaf = take(keep_leaf & ~blossom, False)
+    bl = take(blossom, True) if blossom.any() else None
+    return (*leaf, bl)
 
 
 AFTER_EXPORT: list = []      # what is wired into a material only once the .glb is written (for the pictures)
@@ -516,8 +641,8 @@ def bark_material(light=(0.44, 0.40, 0.33)):
     return m
 
 
-def leaf_material(tex: Path):
-    m = bpy.data.materials.new("leaves"); m.use_nodes = True
+def leaf_material(tex: Path, name: str = "leaves"):
+    m = bpy.data.materials.new(name); m.use_nodes = True
     nt = m.node_tree; b = nt.nodes["Principled BSDF"]
     img = nt.nodes.new("ShaderNodeTexImage"); img.image = bpy.data.images.load(str(tex))
     col = nt.nodes.new("ShaderNodeVertexColor"); col.layer_name = "Col"
@@ -529,6 +654,52 @@ def leaf_material(tex: Path):
     for key in ("Subsurface Weight", "Transmission Weight"):
         if key in b.inputs: b.inputs[key].default_value = 0.0
     m.use_backface_culling = False
+    return m
+
+
+def bark_colour_material():
+    """BUILD 99: bark whose colour is the wood's own vertex colour (a river birch's cream with its peeled curls) — a
+    colour attribute straight into the base colour, which a .glb carries as COLOR_0."""
+    m = bpy.data.materials.new("bark"); m.use_nodes = True
+    nt = m.node_tree; b = nt.nodes["Principled BSDF"]
+    col = nt.nodes.new("ShaderNodeVertexColor"); col.layer_name = "Col"
+    nt.links.new(col.outputs["Color"], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.8
+    return m
+
+
+def bark_maps_material(maps: dict, vertex_colour: bool = False):
+    """BUILD 99: measured bark (William's own maps from the Studio): albedo, normal and roughness pictures along the wood's
+    UVs (round the limb x along it in metres), one picture `tile_m` metres tall. Pictures a .glb can carry."""
+    m = bpy.data.materials.new("bark"); m.use_nodes = True
+    nt = m.node_tree; b = nt.nodes["Principled BSDF"]
+    uv = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    tile = float(maps.get("tile_m") or 0.6)
+    mp.inputs["Scale"].default_value = (float(maps.get("around") or 2.0), 1.0 / tile, 1.0)
+    nt.links.new(uv.outputs["UV"], mp.inputs["Vector"])
+
+    def picture(key, colour: bool):
+        p = maps.get(key)
+        if not p or not Path(p).exists():
+            return None
+        t = nt.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(str(p))
+        if not colour:
+            t.image.colorspace_settings.name = "Non-Color"
+        nt.links.new(mp.outputs["Vector"], t.inputs["Vector"])
+        return t
+    alb = picture("albedo", True)
+    if alb is not None:
+        nt.links.new(alb.outputs["Color"], b.inputs["Base Color"])
+    rough = picture("roughness", False)
+    if rough is not None:
+        nt.links.new(rough.outputs["Color"], b.inputs["Roughness"])
+    else:
+        b.inputs["Roughness"].default_value = 0.9
+    nrm = picture("normal", False)
+    if nrm is not None:
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nt.links.new(nrm.outputs["Color"], nm.inputs["Color"]); nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
     return m
 
 
@@ -836,8 +1007,20 @@ def species(path=None) -> dict:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         for k, v in (data.get("numbers") or data).items():
             if k in sp:
-                sp[k] = tuple(v) if isinstance(sp[k], tuple) else type(sp[k])(v)
+                if sp[k] is None or v is None or isinstance(v, (dict, bool)) or isinstance(sp[k], (dict, bool)):
+                    sp[k] = v                                   # BUILD 99: numbers whose default is "the shape's own"
+                else:
+                    sp[k] = tuple(v) if isinstance(sp[k], tuple) else type(sp[k])(v)
     return sp
+
+
+def sheet_extras(path=None) -> dict:
+    """BUILD 99: what the forge wrote beside the numbers — the season's look ("_look") and the cards it painted ("_sprigs")."""
+    if not path:
+        return {}
+    import json
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    return {"look": data.get("_look") or {}, "sprigs": data.get("_sprigs") or {}}
 
 
 def main(argv):
@@ -846,13 +1029,17 @@ def main(argv):
         return argv[argv.index(flag) + 1] if flag in argv else default
     seed = int(opt("--seed", 11)); name = opt("--name", "linden")
     bare = "--bare" in argv
-    tag = f"{name}_seed{seed}" + ("_bare" if bare else "")
+    tag = opt("--tag", f"{name}_seed{seed}" + ("_bare" if bare else ""))
     sp = species(opt("--sheet", None))
-    stats = build(sp, seed, out_dir, name, bare)
+    ex = sheet_extras(opt("--sheet", None))
+    sprigs = ex.get("sprigs") or {}
+    stats = build(sp, seed, out_dir, name, bare, look=ex.get("look"), sprig=opt("--sprig", sprigs.get("leaf")),
+                  blossom_sprig=opt("--blossom-sprig", sprigs.get("blossom")))
     print("TREE", tag, stats, flush=True)
     for o in bpy.context.scene.objects:
         o.select_set(o.type == "MESH")
-    bpy.ops.export_scene.gltf(filepath=str(out_dir / f"{tag}.glb"), export_format="GLB", use_selection=True, export_yup=True)
+    bpy.ops.export_scene.gltf(filepath=str(out_dir / f"{tag}.glb"), export_format="GLB", use_selection=True, export_yup=True,
+                              export_draco_mesh_compression_enable=False)    # BUILD 99 part 3: never Draco, on purpose
     for wire in AFTER_EXPORT:
         wire()
     AFTER_EXPORT.clear()

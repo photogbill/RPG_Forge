@@ -235,7 +235,7 @@ def main():
         o.select_set(o in (tgt, body))
     bpy.ops.export_scene.gltf(filepath=out_path, export_format="GLB", use_selection=True, export_yup=True,
                               export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True,
-                              export_skins=True, export_def_bones=False, export_optimize_animation_size=True)
+                              export_skins=True, export_def_bones=False, export_optimize_animation_size=True, export_draco_mesh_compression_enable=False)
     print("WROTE", out_path, flush=True)
     k = k_leg * s                                         # its stride against the library figure's
     sheet = {"_comment": "Written by the motion fitter. speed = metres a second the ground passes at normal playing speed "

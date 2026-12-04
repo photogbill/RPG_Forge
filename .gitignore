@@ -125,3 +125,9 @@ venv-mac/
 *.hgt
 # BUILD 83: the connector's own small environment (mcp_setup.bat)
 venv_mcp/
+
+# The Libraries shelf (downloaded packs: tens of GB), its fetch lists, and the owner's own scans and photo textures:
+# on this PC only, never pushed (2026-12-03: two local commits carrying them were too big to reach GitHub).
+/library/
+/scans/
+/New folder/

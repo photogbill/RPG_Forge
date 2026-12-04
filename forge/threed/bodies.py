@@ -47,6 +47,12 @@ def paint(url: str, pic: dict, obj: dict, target: Path, batch: str, cfg: dict | 
         kw["text_encoder"] = flux2["text_encoder"]
     if flux2.get("vae"):
         kw["vae"] = flux2["vae"]
+    # 2026-11-27: how many steps the picture is painted in. The distilled klein's own four left fingers unfinished on
+    # bodies; a thing may say its own ("picture_steps"), else the picture spec ("steps"), else forge.json comfy.flux2.steps,
+    # else the model's default (4 distilled, 20 base)
+    steps = obj.get("picture_steps") or pic.get("steps") or flux2.get("steps")
+    if steps:
+        kw["steps"] = max(1, min(60, int(steps)))
     g = flux2_graph.build(unet, words, negative, seed, size, size, filename_prefix=f"threed_{batch}_{obj['id']}", **kw)
     client = ComfyClient(url)
     client.timeout = 900
@@ -67,6 +73,7 @@ def paint(url: str, pic: dict, obj: dict, target: Path, batch: str, cfg: dict | 
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(client.run(g)[0])
     return {"prompt": words, "negative": negative, "seed": seed, "size": size, "model": unet,
+            **({"steps": kw["steps"]} if kw.get("steps") else {}),
             **({"face_ref": str(obj["face_ref"])} if face else {})}
 
 
@@ -216,7 +223,8 @@ def upload(url: str, picture: Path, name: str) -> str:
 
 def make_model(url: str, info: dict, tpl: dict, picture: Path, final: Path, model: str, ladder: list[int], faces: int,
                texture: int, prefix_base: str, seed3d: int | None, timeout_sec: int, local_out: Path | None,
-               lock=None, prompts_dir: Path | None = None, upload_name: str | None = None, back: Path | None = None) -> dict:
+               lock=None, prompts_dir: Path | None = None, upload_name: str | None = None, back: Path | None = None,
+               hybrid: bool = False) -> dict:
     """One picture through one image-to-3D model. Returns a report row; never raises for a failed model. `back`, a picture
     of the back, is used by Pixal3D (BUILD 40); TRELLIS.2 takes one picture only."""
     row: dict = {"model": model, "ok": False}
@@ -241,6 +249,14 @@ def make_model(url: str, info: dict, tpl: dict, picture: Path, final: Path, mode
             prompt = template.build_prompt(tpl, info, image_name, model, res, faces, texture, prefix, seed3d)
             if back_name:
                 prompt = template.add_back_view(prompt, back_name)
+            if hybrid:                                  # BUILD 99: the hybrid lane's decoders (card alone, then processor)
+                from . import hybrid as _hybrid
+                prompt, swapped = _hybrid.swap(prompt, info)
+                row["hybrid"] = swapped
+                if not swapped:
+                    raise RuntimeError("hybrid lane: ComfyUI does not have the forge's hybrid decoders yet (they load at its "
+                                       "next start) — nothing was tried on the card alone")
+                log.info("%s / %s at %d: hybrid lane — %s", final.stem, model, res, ", ".join(swapped))
             if prompts_dir is not None:
                 prompts_dir.mkdir(parents=True, exist_ok=True)
                 (prompts_dir / f"{Path(prefix).name}.json").write_text(json.dumps(prompt, indent=1), encoding="utf-8")
@@ -383,10 +399,19 @@ def run(cfg: dict | None, spec: dict, out: Path, url: str | None = None, models:
                     row["error"] = "held by the picture gate (see pictures/" + o["id"] + "__gate.png)"
                     row["gate_held"] = True
                     continue
+                if o.get("lift_stop"):                    # BUILD 131 Part 2: a dark thing, lifted for the 3D step only
+                    lifted = out / "pictures" / f"{o['id']}__lift.png"
+                    try:
+                        from .judge import lift
+                        lift(picture, lifted, float(o["lift_stop"]))
+                        log.info("%s: the picture lifted %s stop for the 3D step (graded back after)", o["id"], o["lift_stop"])
+                        picture = lifted
+                    except Exception as e:  # noqa: BLE001 — the picture as painted, then
+                        log.warning("%s: not lifted (%s)", o["id"], e)
                 r = make_model(url, info, tpl, picture, final, model, [int(x) for x in o.get("resolutions", ladder)],
                                int(o.get("faces", faces)), int(o.get("texture", texture)), f"3d/{batch}/{o['id']}",
                                o.get("seed3d"), timeout_sec, local_out, lock, out / "prompts", f"threed_{batch}_{o['id']}.png",
-                               back=_back_of(cfg, o, out))
+                               back=_back_of(cfg, o, out), hybrid=bool(spec.get("hybrid")))
                 r.update(faces=int(o.get("faces", faces)), texture=int(o.get("texture", texture)))
                 row.update({k: v for k, v in r.items() if k != "model"})
                 if row["ok"]:

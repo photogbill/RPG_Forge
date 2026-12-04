@@ -1,19 +1,19 @@
 {
  "name": "coast_redwood",
- "about": "A coast redwood (\u2726 William's list) as planted in a Virginia yard thirty years ago: a tall straight cinnamon-red fibrous trunk, a dense dark-green spire of flat needles, branches drooping then turning up at the tips.",
+ "about": "A coast redwood (✦ William's list) as planted in a Virginia yard thirty years ago: a tall straight cinnamon-red fibrous trunk, a dense dark-green spire of flat needles, branches drooping then turning up at the tips.",
  "numbers": {
   "height": 22,
   "trunk_radius": 0.55,
   "fork_height": 2.5,
-  "limbs": 10,
+  "limbs": 70,
   "limb_tilt": [
-   75,
-   92
+   72,
+   96
   ],
   "crown_centre_z": 12.0,
-  "crown_radius": 3.6,
+  "crown_radius": 3.8,
   "crown_half_height": 10.2,
-  "crown_floor": 2.2,
+  "crown_floor": 2.0,
   "masses": 30,
   "mass_radius": [
    1.0,
@@ -32,17 +32,25 @@
   "cards_per_twig": 4,
   "leaf": "feather",
   "bark": [
-   0.52,
+   0.55,
    0.3,
-   0.21
+   0.2
   ],
   "leaf_tint": [
    0.72,
    0.86,
    0.7
   ],
-  "flare": 2.2,
-  "flare_height": 1.6
+  "flare": 1.6,
+  "flare_height": 1.4,
+  "crown_shape": "cone",
+  "limb_len": 0.9,
+  "plume_width": 0.95,
+  "plume_flat": 0.55,
+  "fluting": 0.12,
+  "flutes": 14,
+  "evergreen": true
  },
- "_by": "BUILD 98 Part 7, Claude Opus 2026-11-21 (\u25c6 numbers: Fable or William tune them in the Trees tab; every species is shown on one sheet beside its real reference before it is used)"
+ "_by": "BUILD 98 Part 7, Claude Opus 2026-11-21 (◆ numbers: Fable or William tune them in the Trees tab; every species is shown on one sheet beside its real reference before it is used)",
+ "_build99": "BUILD 99 Part 1, Claude Opus 2026-11-23: crown_shape, leaf and seasons (◆ numbers; Fable or William tune them in the Trees tab). Not looked at beside a reference yet: the world queue holds what it grows until it is."
 }

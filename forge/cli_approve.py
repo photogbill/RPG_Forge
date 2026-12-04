@@ -16,7 +16,13 @@ The screens are 3D → World list and Art → Review & approve ("Approve everyth
                                                               Review & approve is withdrawn and a new one sent
     world-fix as-made     <id> [<id> …] [--game <id>] [--who <name>]   held for colours alone → released as made
     world-fix animal-again <id> [<id> …] [--game <id>]        BUILD 84: animals made with a person's skeleton made again as animals
+    world-fix animals-move <id> [<id> …] [--game <id>]        BUILD 102: made animals given their kind's skeleton and motions
+                                                              (Blender on the processor; held with numbers when the five fail)
                                                               (the body kept; the try withdrawn; skeleton and motions set aside)
+    world-fix real-materials [<id> …] [--game <id>] [--route A|B]   BUILD 104: a shelf material's real channels on made
+                                                              props and buildings (Blender and the processor only); each
+                                                              that passes lands in Review & approve as a new try beside
+                                                              the old. No ids = the game's own list (real_materials.json)
     world-fix unhold      <id> [<id> …] [--game <id>]         take things off hold on the list (their entry's "hold" set false)
     world-fix check-again <id> [<id> …] [--game <id>]         BUILD 84 (2f): held props and buildings checked again with the
                                                               forge as it is now (no card): a loose piece under the floor
@@ -121,7 +127,7 @@ def cmd_world_fix(cfg: dict, args: list[str]) -> int:
         if not ids:
             print(f"no failed thing has \"{words}\" in its error")
             return 0
-    if not ids and sub != "regate":
+    if not ids and sub not in ("regate", "real-materials"):
         print("name the things (their ids)")
         return 2
     try:
@@ -131,8 +137,22 @@ def cmd_world_fix(cfg: dict, args: list[str]) -> int:
                 print(f"  ✓ {d['id']} — try {d['try']}: {d['line']}")
             for d in r["still"]:
                 print(f"  · {d['id']} — {d['why']}")
+        elif sub == "real-materials":                     # BUILD 104: forge/materials/realmat_run.py does the work
+            from .materials import realmat_run
+            r = realmat_run.run(cfg, gid, ids or None, _opt(rest, "--report"))
+            for k, v in sorted(r["counts"].items()):
+                print(f"  {k}: {v}")
+            print(f"  the list: {r['report']}")
+            r = {"ok": True, "message": "Real materials: each that passed is in Art -> Review & approve beside the old one."}
         elif sub == "animal-again":
             r = world.animal_again(cfg, gid, ids, who)
+        elif sub == "animals-move":                       # BUILD 102: made animals given the pack's skeleton and motions
+            from .threed import animal_route
+            r = animal_route.animals_move(cfg, gid, ids, who, env=from_cfg(cfg))
+            for d in r["moved"]:
+                print(f"  ✓ {d['id']} — on the {d['source']}'s skeleton" + (f"; left out: {', '.join(d['left_out'])}" if d["left_out"] else ""))
+            for d in r["held"]:
+                print(f"  · {d['id']} — held: " + "; ".join(d["why"] or []))
         elif sub == "check-again":
             r = world.check_again(cfg, gid, ids, who, env=from_cfg(cfg))
             for d in r["made"]:

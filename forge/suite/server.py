@@ -35,6 +35,7 @@ from . import world3d  # BUILD 39: the world list and its queue
 from . import places3d  # BUILD 34: 3D -> Places
 from . import profiles  # BUILD 42: Characters -> Profiles (the cast as editable pages, a board of what's missing)
 from . import mocap  # 2026-11-15: Motion capture (what has to be filmed, and how)
+from . import desk as desk_section  # BUILD 112: the Desk (another assistant reads and proposes)
 from . import behaviours  # BUILD 31: Characters -> Behaviours (the party off duty: cards, a preview, coverage)
 
 log = get("suite")
@@ -153,6 +154,8 @@ def act_threed(cfg: dict, action: str, body: dict, who) -> dict:
             return threed.grow(cfg, gid, body, who)
         if action == "threed_species":
             return threed.save_species(cfg, gid, body.get("sheet") or {}, who)
+        if action == "threed_tree_looked_at":                 # BUILD 99: the species sheet's gate
+            return threed.tree_looked_at(cfg, gid, str(body.get("species") or ""), who)
         if action == "threed_runlist":
             return threed.run_list(cfg, gid, str(body.get("file") or ""), who)
         if action == "threed_block":
@@ -291,6 +294,68 @@ def act(cfg: dict, action: str, body: dict) -> dict:
         return act_behaviours(cfg, action, body, who)
     if action.startswith("mocap_"):
         return act_mocap(cfg, action, body, who)
+    if action == "ffpalette_try":                                           # BUILD 116: tick a Filter Forge filter to try it
+        from ..materials import ffpalette as _ffp
+        g = body.get("game") or current_game(cfg)
+        try:
+            r = _ffp.try_filters(cfg, g, [str(x) for x in body.get("ids") or []], who or "")
+        except _ffp.PaletteError as e:
+            return {"ok": False, "message": str(e)}
+        n = len(r["queued"])
+        msg = (f"{n} filter(s) queued to try as a full material — ff_palette.bat renders them" if n else "Nothing new queued")
+        if r["skipped"]:
+            msg += "; left as they were: " + ", ".join(f"#{x['id']} ({x['why']})" for x in r["skipped"][:6])
+        if r["unknown"]:
+            msg += "; not in the palette: " + ", ".join(r["unknown"][:6])
+        if n:
+            _journal(cfg, "queue", "ffpalette", f"ticked to try: {', '.join('#' + x['id'] for x in r['queued'])}")
+        return {"ok": bool(n) or not (r["unknown"] or r["skipped"]), "message": msg, **r}
+    if action.startswith("notesin_"):                                       # BUILD 131 Part 4: notes in, canon out
+        from . import notes_in as _ni
+        g = body.get("game") or current_game(cfg)
+        root = games.game_root(cfg, g)
+        adp = games.adapter(cfg, g) if games.has_adapter(cfg, g) else None
+        try:
+            if action == "notesin_drop":
+                return {"ok": True, **_ni.take_in_drop(root, adp, who or "")}
+            if action == "notesin_text":
+                n = _ni.add(root, adp, None, who or "", title=str(body.get("title") or "") or None, text=str(body.get("text") or ""))
+                return {"ok": True, "message": f"Taken in: {len(n['proposals'])} to sort.", "note": n["id"]}
+            if action == "notesin_press":
+                p = _ni.press(root, adp, str(body.get("note")), str(body.get("p")), str(body.get("choice")), who or "",
+                              second_look=bool(body.get("second_look")), note_words=str(body.get("words") or ""))
+                return {"ok": True, "message": {"canon": "In the rulings book, with its source; the names in the claims register.",
+                                                "later": "In the seeds file for a later game.", "not_used": "Marked not used."}
+                        [p["press"]["choice"]]}
+            if action == "notesin_undo":
+                r = _ni.undo(root, adp, str(body.get("note")), str(body.get("p")), who or "")
+                return {"ok": True, "message": "Taken back. " + " ".join(r["said"])}
+            if action == "notesin_reread":
+                _ni.reread(root, adp, str(body.get("note")))
+                return {"ok": True, "message": "Read again against canon as it is now."}
+        except (PermissionError, ValueError, FileNotFoundError) as e:
+            return {"ok": False, "message": str(e)}
+        return {"ok": False, "message": f"unknown action {action}"}
+    if action.startswith("polish_"):                                        # BUILD 108: the polish list
+        from ..threed import polish as _polish
+        g = body.get("game") or current_game(cfg)
+        try:
+            if action == "polish_write":
+                d = _polish.write(cfg, g, log=lambda *_: None)
+                return {"ok": True, "message": f"Polish list written: {len(d['lines'])} lines."}
+            if action == "polish_choose":
+                c = _polish.choose(cfg, g, str(body.get("id") or ""), who, keep=body.get("keep"), priority=body.get("priority"))
+                return {"ok": True, "message": "Kept as found." if c.get("keep") else f"Priority {c.get('priority')}."}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "message": str(e)}
+    if action.startswith("bridge_"):                                        # BUILD 116: the Photoshop bridge, the round trip
+        from ..plugins.photoshop import page as _bridge
+        return _bridge.act(cfg, str(body.get("game") or current_game(cfg)), action, body, who)
+    if action.startswith("desk_"):                                          # BUILD 112: the Desk
+        r = desk_section.act(cfg, action, body, who)
+        if r.get("ok") and action not in ("desk_copy", "desk_open_inbox"):
+            _journal(cfg, "desk", f"desk:{body.get('seat') or ''}:{body.get('id') or ''}", f"{who}: {r.get('message')}")
+        return r
     if action.startswith("approve_"):                                       # BUILD 78: Approve everything here; Undo; the setting
         from . import approve_all
         return approve_all.act(cfg, str(body.get("game") or current_game(cfg)), action, body, who,
@@ -912,7 +977,7 @@ class SuiteHandler(ui.Handler):
                 self._json({"games": ls, "current": cur, "identity": who, "people": names})
             elif u.path == "/api/suite/areas":
                 gid = q.get("id", [current_game(self.cfg)])[0]
-                self._json({"areas": areas.public(), "needs": areas.needs(self.cfg, gid), "last": areas.last_place(gid),
+                self._json({"areas": desk_section.rename_area(areas.public(), self.cfg, gid), "needs": areas.needs(self.cfg, gid), "last": areas.last_place(gid),
                             "old": areas.OLD_SCREENS})
             elif u.path == "/api/suite/badges":
                 gid = q.get("id", [current_game(self.cfg)])[0]
@@ -1165,6 +1230,75 @@ class SuiteHandler(ui.Handler):
                                                      ".flac": "audio/flac", ".json": "application/json"}[f.suffix.lower()])
                 except FileNotFoundError:
                     self._json({"error": "not a take's file"}, 404)
+            elif u.path == "/api/suite/desk":                                 # BUILD 112: the Desk
+                self._json(desk_section.get_view(self.cfg, q.get("id", [current_game(self.cfg)])[0], q.get("seat", [""])[0]))
+            elif u.path == "/api/suite/desk/proposal":
+                try:
+                    self._json(desk_section.get_proposal(self.cfg, q.get("id", [current_game(self.cfg)])[0], q.get("seat", [""])[0],
+                                                         q.get("p", [""])[0]))
+                except Exception as e:  # noqa: BLE001
+                    self._json({"error": str(e)})
+            elif u.path == "/suite/deskpic":
+                try:
+                    f = desk_section.picture_file(self.cfg, q.get("id", [current_game(self.cfg)])[0], q.get("seat", [""])[0],
+                                                  q.get("p", [""])[0], q.get("f", [""])[0], inbox=bool(q.get("inbox")))
+                    self._send(200, f.read_bytes(), {".png": "image/png", ".webp": "image/webp"}.get(f.suffix.lower(), "image/jpeg"))
+                except Exception:  # noqa: BLE001
+                    self._json({"error": "not a picture at the desk"}, 404)
+            elif u.path == "/api/suite/notesin":                              # BUILD 131 Part 4: notes in, canon out
+                from . import notes_in as _ni
+                try:
+                    g = q.get("id", [current_game(self.cfg)])[0]
+                    root = games.game_root(self.cfg, g)
+                    nid = q.get("note", [""])[0]
+                    self._json(_ni.load(root, nid) if nid else {"notes": _ni.listing(root),
+                                                                "drop": str(_ni.drop_dir(root))})
+                except Exception as e:  # noqa: BLE001
+                    self._json({"error": str(e)})
+            elif u.path == "/api/suite/ffpalette":                            # BUILD 116: the Filter Forge palette
+                from ..materials import ffpalette as _ffp
+                try:
+                    self._json(_ffp.view(self.cfg, q.get("id", [current_game(self.cfg)])[0], q.get("words", [""])[0],
+                                         q.get("category", [""])[0], max(1, min(8000, int(q.get("limit", ["240"])[0] or 240)))))
+                except Exception as e:  # noqa: BLE001
+                    self._json({"error": str(e)})
+            elif u.path == "/suite/ffthumb":
+                from ..materials import ffpalette as _ffp
+                try:
+                    f = _ffp.thumb_file(self.cfg, q.get("id", [current_game(self.cfg)])[0], q.get("f", [""])[0])
+                except Exception:  # noqa: BLE001
+                    f = None
+                if f:
+                    self._send(200, f.read_bytes(), "image/jpeg")
+                else:
+                    self._json({"error": "no such thumbnail"}, 404)
+            elif u.path == "/api/suite/storycheck":                           # BUILD 131 Part 5
+                from . import storycheck as _sc
+                try:
+                    self._json(_sc.run(self.cfg, q.get("id", [current_game(self.cfg)])[0]))
+                except Exception as e:  # noqa: BLE001
+                    self._json({"error": str(e)})
+            elif u.path == "/suite/storycheck.js":
+                self._send(200, (Path(__file__).parent / "storycheck.js").read_bytes(), "text/javascript; charset=utf-8")
+            elif u.path == "/suite/notesin.js":                                # BUILD 131 Part 4
+                self._send(200, (Path(__file__).parent / "notesin.js").read_bytes(), "text/javascript; charset=utf-8")
+            elif u.path == "/suite/ffpalette.js":
+                self._send(200, (Path(__file__).parent / "ffpalette.js").read_bytes(), "text/javascript; charset=utf-8")
+            elif u.path == "/api/suite/polish":                               # BUILD 108: the polish list
+                from ..threed import polish as _polish
+                try:
+                    self._json(_polish.view(self.cfg, q.get("id", [current_game(self.cfg)])[0]))
+                except Exception as e:  # noqa: BLE001
+                    self._json({"error": str(e), "lines": [], "counts": {}})
+            elif u.path == "/suite/polish.js":
+                self._send(200, (Path(__file__).parent / "polish.js").read_bytes(), "text/javascript; charset=utf-8")
+            elif u.path == "/api/suite/bridge":                               # BUILD 116: the Photoshop bridge
+                from ..plugins.photoshop import page as _bridge
+                self._json(_bridge.get(self.cfg, q.get("id", [current_game(self.cfg)])[0]))
+            elif u.path == "/suite/bridge.js":
+                self._send(200, (Path(__file__).resolve().parents[1] / "plugins" / "photoshop" / "bridge.js").read_bytes(), "text/javascript; charset=utf-8")
+            elif u.path == "/suite/desk.js":
+                self._send(200, (Path(__file__).parent / "desk.js").read_bytes(), "text/javascript; charset=utf-8")
             elif u.path == "/suite/mocap.js":
                 self._send(200, (Path(__file__).parent / "mocap.js").read_bytes(), "text/javascript; charset=utf-8")
             elif u.path.startswith("/api/suite/threed") or u.path in ("/suite/3dfile", "/suite/viewer", "/suite/threed.js") \

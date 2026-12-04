@@ -252,7 +252,8 @@ def install(ns) -> None:
 
     # -------------------------------------------------------------------------------------------- William's Studio
     STUDIO_CMDS = ("edit", "clean", "relight", "colourize", "restore", "jpeg-repair", "descreen", "negative", "infrared",
-                   "match", "look-profile", "depth", "cutout", "find", "stack", "dualpixel", "schema", "looks", "batch")
+                   "match", "look-profile", "depth", "cutout", "find", "stack", "dualpixel", "schema", "looks", "batch",
+                   "stacks", "foliage", "blender", "model", "intake", "queue")
 
     def _studio_cli():
         import os
@@ -266,7 +267,11 @@ def install(ns) -> None:
 
     @op("studio.run", "change", "Run one command of William's Photographic Studio (its own command line, as a separate "
         "program: the Studio is GPL, the forge MIT): edit, clean, match (colour match to a reference or a look profile), "
-        "look-profile, depth (maps, normals, parallax layers), cutout, relight, restore, find, stack, dualpixel, batch. "
+        "look-profile, depth (maps, normals, parallax layers), cutout, relight, restore, find, stack, dualpixel, stacks, "
+        "foliage, blender, model, intake, batch. Long work (a full-size stack takes 10-20 minutes) goes through the "
+        "Studio's queue so no call is cut off: command 'queue', args ['add', 'stack', 'focus', <frames>..., '--make', "
+        "'surface', '--out', <folder>] answers at once with a job id; ['status'] or ['status', <id>] shows progress and "
+        "the result; ['cancel', <id>|'all']. "
         "Results are new files named NAME_Studio.ext (it never overwrites); outputs go under out/studio/ unless --out is given. "
         "studio.schema lists every setting.",
         {"command": "required: one of " + ", ".join(STUDIO_CMDS), "args": "optional: a list of arguments (inputs first)",
@@ -281,7 +286,9 @@ def install(ns) -> None:
         if not cli.exists():
             return error("not_found", f"the Studio's command line is not at {cli}", "set STUDIO_DIR, or ask William where it is")
         args = [str(a) for a in (inp.get("args") or [])]
-        if cmd not in ("schema", "looks", "find", "look-profile") and "--out" not in args:
+        if cmd == "queue":                       # the Studio's job queue: answers at once, the job runs on its own
+            args = ["--json"] + [a for a in args if a != "--json"]     # the worker adds --json to each job itself
+        elif cmd not in ("schema", "looks", "find", "look-profile") and "--out" not in args:
             out = cfgmod.path_of(c.cfg, "out") / "studio" / cmd
             out.mkdir(parents=True, exist_ok=True)
             args += ["--out", str(out)]

@@ -6,11 +6,75 @@
  },
  "Filter Forge 15.001": {
   "kind": "outside tool",
+  "covers_major": "15",
   "tool": "Filter Forge",
   "version": "15.001",
   "license": "Filter Forge 15 Professional, licensed to William — rendered results may be used commercially; the filters themselves are never copied or redistributed (Filter Forge EULA)",
   "commercial_ok": true,
   "licence_condition": "rendered results only — filters are used from their own folder, never copied or redistributed",
   "checked": "2026-11-14 — William in chat, 14:10: \"I HAVE the license installed on filter forge 15. I assure you, we're good.\" FF15 also renders the FF9 library it imported"
+ },
+ "Adobe Photoshop 2026": {
+  "kind": "outside tool",
+  "tool": "Adobe Photoshop",
+  "version": "2026",
+  "license": "outside tool — commercial use permitted",
+  "commercial_ok": true,
+  "licence_condition": null,
+  "checked": "2026-11-27 — My photoshop is for commercial use, its just the law. Or they would have 0 business."
+ },
+ "TextureCraft 0.6.1": {
+  "kind": "outside tool",
+  "tool": "TextureCraft",
+  "version": "0.6.1",
+  "license": "MIT OR Apache-2.0, at the user's option (the release's LICENSE-MIT and LICENSE-APACHE); bundled fonts OFL / Ubuntu Font Licence (its ATTRIBUTION.md). The ArtCraft name and logos are not covered and never ship",
+  "commercial_ok": true,
+  "licence_condition": "the program's own name and logos (ArtCraft) never appear in anything delivered",
+  "checked": "2026-11-27 — github.com/storytold/texturecraft release v0.6.1, LICENSE-MIT + LICENSE-APACHE, read 2026-11-27"
+ },
+ "EffectCraft 0.25.1": {
+  "kind": "outside tool",
+  "tool": "EffectCraft",
+  "version": "0.25.1",
+  "license": "MIT OR Apache-2.0, at the user's option (the release's LICENSE-MIT and LICENSE-APACHE); bundled fonts OFL / Ubuntu Font Licence (its ATTRIBUTION.md). The ArtCraft name and logos are not covered and never ship",
+  "commercial_ok": true,
+  "licence_condition": "the program's own name and logos (ArtCraft) never appear in anything delivered",
+  "checked": "2026-11-27 — github.com/storytold/effectcraft release v0.25.1, LICENSE-MIT + LICENSE-APACHE, read 2026-11-27"
+ },
+ "VectorCraft 0.24.1": {
+  "kind": "outside tool",
+  "tool": "VectorCraft",
+  "version": "0.24.1",
+  "license": "MIT OR Apache-2.0, at the user's option (the release's LICENSE-MIT and LICENSE-APACHE); bundled fonts OFL / Ubuntu Font Licence (its ATTRIBUTION.md). The ArtCraft name and logos are not covered and never ship",
+  "commercial_ok": true,
+  "licence_condition": "the program's own name and logos (ArtCraft) never appear in anything delivered",
+  "checked": "2026-11-27 — github.com/storytold/vectorcraft release v0.24.1, LICENSE-MIT + LICENSE-APACHE, read 2026-11-27"
+ },
+ "Adobe Photoshop 2027": {
+  "kind": "outside tool",
+  "tool": "Adobe Photoshop",
+  "version": "2027",
+  "license": "outside tool — commercial use permitted",
+  "commercial_ok": true,
+  "licence_condition": null,
+  "checked": "2026-11-28 — the owner, in chat 2026-11-27 23:32: a full licence for Photoshop, everything usable professionally; the 2026 line carried to 2027 on his word of 2026-11-28 to drive 2027"
+ },
+ "SolidCraft": {
+  "kind": "outside tool",
+  "tool": "SolidCraft",
+  "version": "",
+  "license": "MIT OR Apache-2.0, at the user's option (the release's own LICENSE-MIT and LICENSE-APACHE, read 2026-11-28); output is the maker's",
+  "commercial_ok": true,
+  "licence_condition": "the program's own name and logos never appear in anything delivered",
+  "checked": "2026-11-28 — its GitHub release's LICENSE-MIT and LICENSE-APACHE, read 2026-11-28; installed by the owner for Claude to use"
+ },
+ "FigCraft": {
+  "kind": "outside tool",
+  "tool": "FigCraft",
+  "version": "",
+  "license": "MIT OR Apache-2.0, at the user's option (the release's own LICENSE-MIT and LICENSE-APACHE, read 2026-11-28); output is the maker's",
+  "commercial_ok": true,
+  "licence_condition": "the program's own name and logos never appear in anything delivered",
+  "checked": "2026-11-28 — its GitHub release's LICENSE-MIT and LICENSE-APACHE, read 2026-11-28; installed by the owner for Claude to use"
  }
 }

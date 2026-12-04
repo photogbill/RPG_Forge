@@ -1,0 +1,121 @@
+{
+ "_what": "The forge's default needs list for the pack downloader (forge/fetch.py): a broad starter library for any game, used when a game has no games/<id>/fetch/needs.json of its own. Every source here is CC0.",
+ "entries": [
+  {
+   "label": "ground and roads",
+   "source": "polyhaven",
+   "kind": "texture",
+   "category": "floor",
+   "limit": 0,
+   "res": "2k"
+  },
+  {
+   "label": "walls",
+   "source": "polyhaven",
+   "kind": "texture",
+   "category": "wall",
+   "limit": 0,
+   "res": "2k"
+  },
+  {
+   "label": "terrain",
+   "source": "polyhaven",
+   "kind": "texture",
+   "category": "terrain",
+   "limit": 0,
+   "res": "2k"
+  },
+  {
+   "label": "concrete",
+   "source": "ambientcg",
+   "kind": "material",
+   "words": "concrete",
+   "limit": 10,
+   "res": "2K"
+  },
+  {
+   "label": "bricks",
+   "source": "ambientcg",
+   "kind": "material",
+   "words": "bricks",
+   "limit": 10,
+   "res": "2K"
+  },
+  {
+   "label": "wood",
+   "source": "ambientcg",
+   "kind": "material",
+   "words": "wood",
+   "limit": 12,
+   "res": "2K"
+  },
+  {
+   "label": "metal",
+   "source": "ambientcg",
+   "kind": "material",
+   "words": "metal",
+   "limit": 12,
+   "res": "2K"
+  },
+  {
+   "label": "fabric",
+   "source": "ambientcg",
+   "kind": "material",
+   "words": "fabric",
+   "limit": 10,
+   "res": "2K"
+  },
+  {
+   "label": "ground",
+   "source": "ambientcg",
+   "kind": "material",
+   "words": "ground",
+   "limit": 12,
+   "res": "2K"
+  },
+  {
+   "label": "rock",
+   "source": "ambientcg",
+   "kind": "material",
+   "words": "rock",
+   "limit": 10,
+   "res": "2K"
+  },
+  {
+   "label": "decals",
+   "source": "ambientcg",
+   "kind": "decal",
+   "limit": 40,
+   "res": "2K"
+  },
+  {
+   "label": "skies",
+   "source": "polyhaven",
+   "kind": "hdri",
+   "category": "skies",
+   "limit": 0,
+   "res": "4k"
+  },
+  {
+   "label": "all hdris",
+   "source": "polyhaven",
+   "kind": "hdri",
+   "limit": 0,
+   "res": "2k"
+  },
+  {
+   "label": "all models",
+   "source": "polyhaven",
+   "kind": "model",
+   "limit": 0,
+   "res": "2k"
+  },
+  {
+   "label": "all textures",
+   "source": "polyhaven",
+   "kind": "texture",
+   "limit": 0,
+   "res": "2k"
+  }
+ ]
+}

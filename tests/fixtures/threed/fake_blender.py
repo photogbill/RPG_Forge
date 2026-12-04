@@ -47,7 +47,7 @@ elif script == "grow_tree.py":
     out = Path(args[0])
     out.mkdir(parents=True, exist_ok=True)
     name = opt("--name", "linden")
-    tag = f"{name}_seed{int(opt('--seed', 11))}" + ("_bare" if "--bare" in args else "")
+    tag = opt("--tag", f"{name}_seed{int(opt('--seed', 11))}" + ("_bare" if "--bare" in args else ""))   # BUILD 99: --tag
     glb.box(out / f"{tag}.glb", (6, 12, 6))
     from forge.threed.standin import png
     for k in range(int(opt("--views", 1))):

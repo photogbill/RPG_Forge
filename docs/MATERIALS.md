@@ -187,6 +187,78 @@ It is a proposal file: nothing in it approves anything, and nothing here changes
 ## Licences
 
 Filter Forge: rendered results carry the tool's licence line from the forge's tool register, as before; filters
-themselves are never copied out or passed on. Material Maker is MIT-licensed free software and what it exports is
+themselves are never copied out or passed on. Since BUILD 116 every Filter Forge result's `prov.json` also says `filter_forge_version`
+(the program's own), `filter_forge_exe` and `licence_line`; the line comes from `models/licences.json` by
+version, and an entry with `covers_major` covers every update of that major version (`licences.bat` lists it
+under "Outside tools on file"). Filter Forge 9 is not covered by the Filter Forge 15 licence. Material Maker is MIT-licensed free software and what it exports is
 the maker's own; the six graphs are part of the forge. A mix or a decal carries the licence of the pictures it
 was made from.
+
+## Real materials on made models (BUILD 104)
+
+An image-to-3D model has the right shape and a painted-on picture. It does carry a normal map and an ORM picture, but
+the normal map holds only the large shape it was baked from (a median 4.5° of tilt below the shape's own scale), the
+roughness is one number everywhere on about a quarter of them, and some say "metal" over the whole surface (a wooden
+picnic table at metal 1 renders dark grey under any lamp). `realmat_run measure` writes each model's numbers. The
+Libraries shelf (Poly Haven, ambientCG; CC0) has the real channels for most surfaces. `forge/materials/realmat.py` puts
+them onto the model's **own atlas**; the geometry is copied byte for byte, so the triangle count cannot grow and the
+unwrap cannot move.
+
+**Two routes**, both written back into the three pictures (colour, normal, occlusion-roughness-metal):
+
+- **A — detail on top.** The model's colour is kept (its paint, wear, windows, lettering). The shelf set's normal,
+  roughness and occlusion are projected triplanar from the model's own surface at real-world scale (`tile_m`: the width
+  of the shelf picture in metres) and laid on: the normal by reoriented normal mapping onto the model's own, the
+  roughness around the class's own mean with the shelf's variation and 60% of the model's own, the occlusion multiplied
+  in, metal set by the class (0 for wood, paint, stone, cloth; bare metal keeps the model's own channel, since a whole
+  model forced to 1 turns its paint to chrome).
+  The shelf colour goes in only as a faint brightness overlay whose mean is one.
+- **B — regions replaced.** The surface is split by its normal (roof: facing up and high; walls: upright; base) and each
+  region takes its class's shelf colour, tinted to the model's own colour there smoothed over 16 texels (a white wall
+  stays white), the pattern's contrast at 60%. Texels whose colour is far from their region's own (trim, glass, signs)
+  keep the model's pixels.
+
+**Classes from words** (`classes_of`): the first sentence of the model's words, split into phrases; each phrase gives the
+classes it names in the order they appear (a coloured steel is `painted_metal`; a shingled wooden thing on a prop is
+`painted_wood`/`wood` with a roof on its top). More than one class is *mixed*. Words of many small things ("crowded
+with", "rows of", "spilling") mark *clutter*: such a thing is left as made, with the reason. A game's own file corrects a
+reading (`classes`), sets a model's route or leaves it alone (`skip`).
+
+**The guard** (`realmat_run.judge`): refused, never sent to Review, when the colour moved (ΔE76 of the 8-texel-smoothed
+colour: mean over 6 or 95th percentile over 14, or lightness more than 4 L*), the geometry is not exactly the same,
+the seams' colour step grew by more than 3 ΔE, or the new normal map adds under 0.3° of fine relief.
+
+**The run** (`realmat_run.py`, `real_materials.bat`, `world-fix real-materials`): one model at a time on the processor,
+strips of the old and new under a sun carried across them in Blender (Cycles, CPU only — the card is never asked for),
+a new try in Review & approve (`"from": "real_materials"`, `replaces_try` = the try in the game), licence keys
+`forge_real_materials` + `polyhaven_cc0`/`ambientcg_cc0` and the set's own line in the model's file. Resumable; a `STOP`
+file in the report folder stops it after the thing in hand. A game says which things and which sets in
+`games/<id>/materials/real_materials.json`; nothing in it approves anything.
+
+Era states (a War or After version of a thing) keep their own colour — their wear is in it — and take the same detail;
+BUILD 87's broken and mended layers stay where the game puts them.
+
+## The palette and tick to try (BUILD 116)
+
+`forge/materials/ffpalette.py`; commands `python -m forge filter-forge palette plan | render | tries | sheets | find |
+list | try | status` (`ff_palette.bat` runs plan, render, tries, sheets); the page Art → Filter Forge palette; connector
+`filterforge.palette`, `filterforge.try`.
+
+- **Which Filter Forge.** The driver takes the newest installed renderer among forge.json's `tools.filter_forge.exe` and
+  the registry's `filter_forge` paths (15 first, then 9), by the program's own version; `"pin": true` in forge.json keeps
+  forge.json's. `filter-forge check` says which is used and which others are there.
+- **Where the palette lives is the game's**: `games/<id>/ff_palette.py` holds a dict `PALETTE` (out folder, batch file,
+  batch names, sizes); the forge reads it and never runs that file. Without one, the defaults in `ffpalette.DEFAULTS`.
+- **Found, never made again.** A render is found from `jobs/done/` file names alone (`<stamp>-ffp_<number>-<hash>.json`);
+  a name not seen before is opened once and remembered in `<out>/found.json`. The newest render of a filter wins (its
+  picture on the page; the older job is kept). `plan` writes into the batch only what has no render; a filter whose
+  render failed (Filter Forge ran out of time) is left out and named — `--retry-failed` gives it 45 minutes.
+- **Rendered in its own window**: `palette render` and `palette tries` run only their own batch's jobs here, like the
+  materials commands; the art worker, the world queue and everyone else's waiting jobs are not touched.
+- **A try** is one `ff_channels` job (every channel, the palette's preset, 1024 px, tiled when that preset is seamless),
+  batch `palette/ff_try`, priority −10, signed (`meta.ticked_by`, and a line in `<out>/ticked.jsonl`). It arrives in
+  Review with its version and licence line. A filter is judged from its picture, never its name.
+- A palette render made before its licence was recorded says "not on file" in its own prov.json; the page shows the
+  licence line as it stands now beside it and never rewrites the old one.
+- Tests: `tests/test_build116_f1_ffpalette.py` (its three driver tests skip until the waiting package
+  `2026-11-27_b116_f1_ff_version_and_licence` is in).

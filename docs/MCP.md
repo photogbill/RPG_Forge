@@ -68,10 +68,11 @@ with `took_seconds` (the whole and each part); a status slower than 5 seconds sa
 | Art queue | `jobs.types`, `jobs.list`, `jobs.get` | `jobs.submit`, `jobs.submit_batch`, `jobs.retry_failed` |
 | World list | `world.list`, `world.redo_plan` | `world.add`, `world.hold`, `world.make_again`, `world.try_again`, `world.straighten`, `world.place_again`, `world.match_and_release`\*, `world.release_as_made`\* |
 | Approvals (BUILD 78) | `approvals.plan`, `approvals.log` | `approvals.all`\*, `approvals.undo`\* |
-| Places | `places.list`, `places.show` | `places.compile` (starts no generation), `places.take_pictures` |
+| Places | `places.list`, `places.show` | `places.compile` (starts no generation), `places.take_pictures`, `places.paint_source` (BUILD 126) |
 | Requests and Mail | `provide.list`, `mail.inbox` | `provide.add`, `mail.to_bill` |
 | Songs | `music.review` (a draft, or every sheet — writes only its report) | — |
 | Areas (Part B, first slice) | `areas.check` (delivered, people) | — |
+| Filter Forge palette (BUILD 116) | `filterforge.palette` (by category, search words; each filter's try and the version that rendered its picture) | `filterforge.try` (queue the ticked: one full-material try each, signed, priority −10) |
 
 \* An approval: only Claude Fable may do it, and only while William's "Claude Fable may approve for me" is on. It is
 signed "Claude Fable, for William". Anyone else gets `needs_approval`.
@@ -104,3 +105,29 @@ signed "Claude Fable, for William". Anyone else gets `needs_approval`.
 - `forge/mcpserver/bundle.py` makes the extension file.
 - Tests: `tests/test_build83_mcp.py` and `tests/test_build84_connector.py` (the extension file, the settings tidy-up,
   status at the size of a real night's work). The stdio test runs where the MCP library is installed.
+
+## The desk (BUILD 112)
+
+Operations for another assistant's seat at a game's desk (`docs/DESK.md`): `desk.status`, `desk.asks`, `desk.findings`,
+`desk.proposals` (with `id`: the proposed files beside the files as they are), `desk.pictures`, `desk.may_read`, `desk.reads`
+(read); `desk.ask`, `desk.picture.ask`, `desk.reading`, `desk.decide` (always with a reason), `desk.pair` (change, signed).
+They live in `forge/mcpserver/ops_desk.py`. What a seat may read is the owner's alone and is not an operation. The seat
+itself never connects here: it has its own connector, `forge/deskserver`, whose tools are `desk_*` only.
+
+## The Photoshop bridge, the round trip and the Craft apps (BUILD 116 Part 2–3)
+
+`photoshop.status` (read: the switch, Photoshop found or not, every round trip — an open one is checked for new saves as
+it is read), `photoshop.open` (change: a picture, texture or model's colour map out for editing by hand; `tool` may be a
+Craft app; it opens the program on the person's screen only with `open: true`), `photoshop.run` (change: ps_alpha,
+ps_fill, ps_action, ps_layers — refused while the bridge is switched off; ps_expand is never started here, it spends the
+person's credits and asks him in the Workbench). `craft.status`, `craft.icons`, `craft.flipbook`. They live in
+`forge/mcpserver/ops_bridge.py`; `docs/PHOTOSHOP.md`, `docs/CRAFT_APPS.md`.
+
+## Godot import (BUILD 118)
+
+`godot.import` brings the open game's Godot project up to date with its files: a new model, picture or sound cannot be
+loaded by the game until Godot has imported it (a scatter recipe draws its grey stand-in until then). The forge runs the
+game's own command (`import_command()` in its adapter: the console build, `--headless --path <project> --import`) in the
+background; `godot.import_status` shows the run (exit, error lines, seconds); every run is kept in `out/godot/<stamp>_import/`
+(command.json, log.txt, result.json). `godot_import.bat` is the same from a double-click (`python -m forge.godotops import --wait`).
+A new `ops_*.py` is read when the connector starts: after this file is added, the connector needs one restart.

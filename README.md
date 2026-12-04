@@ -400,7 +400,7 @@ one name. Keep only one.
 | Art queue | `jobs.types`, `jobs.list`, `jobs.get` | `jobs.submit`, `jobs.submit_batch`, `jobs.retry_failed` |
 | World list | `world.list`, `world.redo_plan` | `world.add`, `world.hold`, `world.make_again`, `world.try_again`, `world.straighten`, `world.place_again`, `world.match_and_release`\*, `world.release_as_made`\* |
 | Approvals & delivery | `approvals.plan`, `approvals.log` | `approvals.all`\*, `approvals.undo`, `models.deliver`\* |
-| Places & areas | `places.list`, `places.show`, `areas.check`, `areas.board`, `slice.board` | `places.compile` (starts no generation), `places.take_pictures` |
+| Places & areas | `places.list`, `places.show`, `areas.check`, `areas.board`, `slice.board` | `places.compile` (starts no generation), `places.take_pictures`, `places.paint_source` (BUILD 126: pictures to paint from — flat light, nobody in it, the engine's depth and what each pixel is; out/paint_source/<game>/<place>/) |
 | Blender | `blender.profiles`, `blender.status` | `blender.run` (a script in Blender, in the background, with one add-on profile) |
 | Photographic Studio | `studio.schema` | `studio.run` (edit, clean, match, depth, cutout, relight, restore, stack…) |
 | Photos & libraries | `scans.list`, `library.search` (incl. Poly Haven online) | `scans.intake`, `library.import` (Poly Haven, ambientCG, a folder with its licence line) |

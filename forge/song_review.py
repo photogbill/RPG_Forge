@@ -276,7 +276,7 @@ def voice_of(profile: dict) -> dict:
         elif x:
             parts.append(str(x))
     text = " · ".join(parts)
-    low = _unnegated(text.lower())
+    low = _unnegated(", ".join(parts).lower())      # each item its own clause, so a "no female vocals" item is taken out
     words = [w for w in VOICE_TYPES if re.search(rf"\b{re.escape(w)}", low)]
     if not words:                                    # the voice written only in the styles' Suno words (e.g. "Baritone Lead")
         for st in profile.get("styles") or []:

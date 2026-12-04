@@ -3,6 +3,7 @@
     ff-proof      prove, by rendering three filters small, which preset number is which Filter Forge channel
     ff-library    a true channel set for every picture of the game's texture library that Filter Forge made
     ff-picks      the same for every kept pick of the game's cull file   [--limit N] [--tiles]
+    ff-recover    no rendering: build the sets earlier runs refused from their kept raws; mark the no-channel picks
     ff-seeds      two more seeds of every ground the game lists, and the three mixed (no repeats)
     mm-lint       check the forge's Material Maker graphs against the installed node library
     mm-first      export every forge graph in every state the game names (Material Maker, under the card lock)
@@ -236,11 +237,34 @@ def cmd_ff_picks(cfg: dict, args) -> int:
     jobs = ordered[: args.limit] if args.limit else ordered
     print(f"kept picks: {len(plan['jobs'])} to render ({len(jobs)} this run), {len(plan['already'])} already have a true set, "
           f"{len(plan['skipped'])} skipped (no picture in use)")
-    rows = submit_and_run(cfg, jobs, "materials/ff_picks_channels", skip_done=False)
+    # 2026-12-01: a pick that is already waiting is not queued again (starting the .bat twice queued every pick twice)
+    waiting = {"-".join(f.stem.split("-")[2:-1]) for f in (cfgmod.path_of(cfg, "jobs") / "pending").glob("*channels_pick_*.json")}
+    fresh = [j for j in jobs if _safe(j.get("name") or "") not in waiting]
+    if len(fresh) != len(jobs):
+        print(f"  {len(jobs) - len(fresh)} of them are already waiting from an earlier start - not queued twice")
+        log.info("ff-picks: %d already waiting, %d queued new", len(jobs) - len(fresh), len(fresh))
+    rows = submit_and_run(cfg, fresh, "materials/ff_picks_channels", skip_done=False)
     extra = ["Skipped: " + "; ".join(f"#{x['id']} ({x['why']})" for x in plan["skipped"])] if plan["skipped"] else []
     p = _channel_report(cfg, game, "picks_channels", plan, rows, extra)
     print(f"Report: {p}")
     return 0 if all(r["ok"] for r in rows) else 1
+
+
+def cmd_ff_recover(cfg: dict, args) -> int:
+    """No rendering: see ffchannels.recover."""
+    from . import ffchannels as F
+    from ..jobs.common import Context
+    game, _g = _game(cfg, args)
+    ctx = Context(cfg=cfg, palettes_dir=cfgmod.path_of(cfg, "palettes"), root=cfgmod.ROOT)
+    print("Looking at what earlier runs left (no rendering) ...", flush=True)
+    rows = F.recover(cfgmod.ROOT, cfgmod.path_of(cfg, "jobs"), cfgmod.path_of(cfg, "out"), ctx, say=lambda t: print(t, flush=True))
+    good = [r for r in rows if r.get("ok")]
+    print(f"recovered or marked: {len(good)}; not: {len(rows) - len(good)}")
+    log.info("ff-recover: %d put right, %d not", len(good), len(rows) - len(good))
+    lines = [f"# picks_recovered - {time.strftime('%Y-%m-%d %H:%M')}", ""] + [
+        f"- {r['name']}: {'ok' if r.get('ok') else 'NOT'} - {r['how']}" for r in rows]
+    print(f"Report: {_report(cfg, game, 'picks_recovered', lines)}")
+    return 0
 
 
 def cmd_ff_seeds(cfg: dict, args) -> int:
@@ -406,7 +430,7 @@ def cmd_graphs(cfg: dict, args) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m forge.materials", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["ff-proof", "ff-library", "ff-picks", "ff-seeds", "mm-lint", "mm-first", "decals", "sheets", "graphs"])
+    ap.add_argument("command", choices=["ff-proof", "ff-library", "ff-picks", "ff-recover", "ff-seeds", "mm-lint", "mm-first", "decals", "sheets", "graphs"])
     ap.add_argument("--game", default=None)
     ap.add_argument("--filter", action="append", help="ff-proof: an .ffxml to prove on (up to three)")
     ap.add_argument("--limit", type=int, default=0, help="ff-picks: at most this many this run")
@@ -421,7 +445,7 @@ def main(argv: list[str] | None = None) -> int:
     logfile = _setup_log(cfg)
     log.info("command %s %s", args.command, {k: v for k, v in vars(args).items() if v and k != "command"})
     try:
-        return {"ff-proof": cmd_ff_proof, "ff-library": cmd_ff_library, "ff-picks": cmd_ff_picks, "ff-seeds": cmd_ff_seeds,
+        return {"ff-proof": cmd_ff_proof, "ff-library": cmd_ff_library, "ff-picks": cmd_ff_picks, "ff-recover": cmd_ff_recover, "ff-seeds": cmd_ff_seeds,
                 "mm-lint": cmd_mm_lint, "mm-first": cmd_mm_first, "decals": cmd_decals, "sheets": cmd_sheets,
                 "graphs": cmd_graphs}[args.command](cfg, args)
     except Exception as e:  # noqa: BLE001

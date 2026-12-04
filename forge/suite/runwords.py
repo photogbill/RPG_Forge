@@ -75,6 +75,19 @@ TABLE: dict[str, tuple[str, str]] = {
     # BUILD 91 — icons and portraits from the made models (Blender on the processor; runs where the forge's Blender is)
     "icons_from_models": ("pc", "the icons and portraits taken from the made 3D models (Blender on the Windows PC)"),
     "portraits_painted": ("pc", "painting the portraits over the bodies (the graphics card in the Windows PC)"),
+    # BUILD 102/103 session — .bat files added since this table was last edited (the BUILD 27 check was red for them).
+    # (focus_linden_mills.bat is not listed: its name is a game's, and nothing in forge/ names a game - it belongs in the
+    # game's own folder.)
+    "concur": ("pc", "your OK for an assistant to approve and deliver for a while"),
+    "godot_extension": ("pc", "showing the Godot connector's extension file for the Claude app"),
+    "loudness": ("pc", "measuring every song and sound's loudness"),
+    "resume_all_art": ("pc", "putting back everything a focus held, so the art makes everything again"),
+    "scans_intake": ("text", "venv-mac/bin/python -m forge.scans intake (in Terminal, in the forge's folder)"),
+    "pause_art": ("pc", "pausing the art cleanly"), "resume_art": ("pc", "resuming the art"),
+    "shelve_animal_pack": ("pc", "putting the animal pack on the Libraries shelf"),
+    "fetch_assets": ("text", "venv-mac/bin/python -m forge.fetch ask (in Terminal, in the forge's folder)"),
+    "packs_intake": ("text", "venv-mac/bin/python -m forge.packs_intake (in Terminal, in the forge's folder)"),
+    "real_materials": ("text", "venv-mac/bin/python -m forge.materials.realmat_run run (in Terminal, in the forge's folder)"),
     # BUILD 43 — the opera, filmed (Blender renders on the Windows PC; the checks and beat maps run anywhere) — merged in by Lane 3
     "opera_film": ("pc", "the opera film in Blender"),
 }

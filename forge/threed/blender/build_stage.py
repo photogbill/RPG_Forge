@@ -43,6 +43,14 @@ names them, so every older plan is built exactly as before:
                             few cloth colours, so a hall reads as full from the stage. Nobody in it is a person.
                             "empty": [[x, y], ...] keeps the seats at those plan points empty.
   - "top_r": m               on a round solid (cyl): its top radius (0 makes a cone — a pine, a spire).
+
+BUILD 123 (a house drawn at any angle — the first place whose walls are not on the grid): one more shape, used only by a
+plan that names it, so every older plan is built exactly as before:
+  - "poly": [[x, y], ...]   an upright prism over any simple polygon (three or more corners, either winding, concave
+                            allowed), from z to z + h, in the solid's material and on its OUTSIDE/INSIDE layer like a rect
+                            — a wall segment at any angle, a wall cut round an opening, a pane, a slab, a step.
+  - "tops": [z, ...]        on a poly: the top's height at each corner (one per corner, absolute metres), in place of
+                            z + h — a top that slopes: a ceiling under a mono-pitch roof, a wall under a falling roof.
 """
 import json
 import math
@@ -442,6 +450,30 @@ def arc_band(spec, z0, h, mat, cast=True):
     WORLD._emit(bm, mat, cast)
 
 
+def poly_prism(pts, z0, h, mat, tops=None, cast=True):
+    """BUILD 123: an upright prism over a polygon in plan coordinates; `tops` (one per corner) slopes its top."""
+    P = [(float(p[0]), float(p[1])) for p in pts]
+    if len(P) >= 2 and abs(P[0][0] - P[-1][0]) < 1e-9 and abs(P[0][1] - P[-1][1]) < 1e-9:
+        P = P[:-1]                                         # a closed ring given with its first corner repeated
+    if len(P) < 3:
+        return
+    T = [float(v) for v in tops] if tops is not None and len(tops) == len(P) else [z0 + h] * len(P)
+    if max(t - z0 for t in T) <= 0.0:
+        return
+    bm = bmesh.new()
+    lo = [bm.verts.new((x, -y, z0)) for x, y in P]
+    hi = [bm.verts.new((x, -y, max(z0 + 0.001, t))) for (x, y), t in zip(P, T)]
+    bm.faces.new(lo[::-1])
+    bm.faces.new(hi)
+    n = len(P)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])   # a concave cap is cut right
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    WORLD._emit(bm, mat, cast)
+
+
 CLOTH = ["cloth_black", "cloth_navy", "cloth_wine", "cloth_grey", "cloth_cream", "cloth_brown", "cloth_green"]
 
 
@@ -532,6 +564,9 @@ def build(plan, skip=()):
             continue
         if "arc" in s:                                             # BUILD 44: a curved band
             arc_band(s["arc"], z0, h, mat, cast=not mat.startswith("glow_"))
+            continue
+        if "poly" in s:                                            # BUILD 123: a prism over any polygon
+            poly_prism(s["poly"], z0, h, mat, tops=s.get("tops"), cast=not mat.startswith("glow_"))
             continue
         cx, cy = centre(s)
         glow = mat.startswith("glow_")
@@ -992,7 +1027,7 @@ def main():
         dress(json.load(open(look["dressing"], encoding="utf-8")).get("items", []))     # LOOK 5
     faces = flush()
     bpy.ops.export_scene.gltf(filepath=opt["--out"], export_format='GLB', export_yup=True, export_apply=True,
-                              export_materials='EXPORT', export_normals=True, export_texcoords=False)
+                              export_materials='EXPORT', export_normals=True, export_texcoords=False, export_draco_mesh_compression_enable=False)
     print("stage model: %d faces in %d meshes -> %s" % (faces, len(GROUPS), opt["--out"]))
     print("STAGE " + json.dumps({"faces": faces, "meshes": len(GROUPS), "solids": len(plan.get("solids", [])),
                                  "out": opt["--out"], "look": {k: v for k, v in look.items()}}), flush=True)

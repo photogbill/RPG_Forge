@@ -5,6 +5,7 @@
   eta                                    what is queued and how long it should take
   ui [--port 8765]                       the dashboard in your browser (http://127.0.0.1:8765) — ui.bat
   worker [--gpu] [--once]                run jobs from the queue (GPU worker needs ComfyUI up)
+         [--skip ff_,type2]            leave job types that start with these words in the queue
   status                                 queue counts
   requeue                                move crashed running/ jobs back to pending/
   retry [batch-prefix]                   move failed jobs back to pending (e.g. retry bakeoff/sdxl_v1)
@@ -151,7 +152,11 @@ def cmd_worker(cfg: dict, args: list[str]) -> int:
     else:
         print("CPU worker — GPU job types will be left in the queue for a GPU worker")
     q = _queue(cfg)
-    n = run_worker(q, handlers, ctx, gpu=gpu, once=once, poll_sec=float(cfg["worker"]["poll_sec"]), cfg=cfg)   # W8: the guard inside
+    skip = tuple(x for i, w in enumerate(args) if w == "--skip" and i + 1 < len(args) for x in args[i + 1].split(",") if x)
+    if skip:
+        print("leaving these job types in the queue: " + ", ".join(skip))
+    n = run_worker(q, handlers, ctx, gpu=gpu, once=once, poll_sec=float(cfg["worker"]["poll_sec"]), cfg=cfg,   # W8: the guard inside
+                   skip_types=skip)
     print(f"ran {n} job(s); status: {q.status()}")
     return 0
 
@@ -756,6 +761,11 @@ from .cli_layout import COMMANDS as _LAYOUT  # BUILD 29: the floor-plan generato
 COMMANDS.update(_LAYOUT)
 from .cli_tiles import COMMANDS as _TILES  # BUILD 30: the materials bake-off and the autotile builder (forge/cli_tiles.py)
 COMMANDS.update(_TILES)
+try:                                          # BUILD 99: trees with a gate, the hybrid lane, the Studio's maps, pausing the art
+    from .cli_build99 import COMMANDS as _B99
+    COMMANDS.update(_B99)
+except Exception as _e:  # noqa: BLE001
+    print(f"(the BUILD 99 commands did not load: {_e})", file=sys.stderr)
 try:                                          # BUILD 36: the 3D workshop (forge/cli_threed.py); never stops the rest starting
     from .cli_threed import COMMANDS as _THREED
     COMMANDS.update(_THREED)
@@ -776,6 +786,11 @@ try:                                          # BUILD 78: approvals made easy (f
     COMMANDS.update(_APPROVE)
 except Exception as _e:  # noqa: BLE001
     print(f"(the approval commands did not load: {_e})", file=sys.stderr)
+try:                                          # BUILD 103: props from the shelf (forge/cli_build103.py: shelf)
+    from .cli_build103 import COMMANDS as _B103
+    COMMANDS.update(_B103)
+except Exception as _e:  # noqa: BLE001
+    print(f"(the shelf commands did not load: {_e})", file=sys.stderr)
 try:                                          # BUILD 43: filming a set piece to its music (forge/cli_film.py) — merged in by Lane 3
     from .cli_film import COMMANDS as _FILM
     COMMANDS.update(_FILM)

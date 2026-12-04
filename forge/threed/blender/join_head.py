@@ -139,7 +139,7 @@ def main() -> None:
     joined.name = "body_with_head"
     bpy.ops.object.select_all(action="DESELECT")
     joined.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=out_p, export_format="GLB", use_selection=True, export_yup=True)
+    bpy.ops.export_scene.gltf(filepath=out_p, export_format="GLB", use_selection=True, export_yup=True, export_draco_mesh_compression_enable=False)
     top = max((joined.matrix_world @ v.co).z for v in joined.data.vertices)
     print("JOINED " + json.dumps({"collar_m": round(zc - zmin, 4), "collar_share": round((zc - zmin) / h, 4),
                                   "body_neck_m": round(br["width"], 4), "head_neck_m": round(hr["width"], 4),

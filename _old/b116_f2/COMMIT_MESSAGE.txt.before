@@ -1,0 +1,116 @@
+Studio queue; trees by species and an out-of-memory lane; interiors dressed; four-legged animals given a pack skeleton and measured motions; a pack downloader for CC0 asset sites and an intake for packs downloaded by hand; props taken from the Libraries shelf instead of made; real materials laid onto made models (a shelf set's relief, roughness and occlusion on a model's own pictures, its colour and geometry kept); a desk where another assistant reads what it is allowed to and hands in findings, code proposals and pictures, changing nothing itself; an internet door to the desk that its owner opens; a local shelf for libraries that may not be redistributed, a rule kit that builds props on the processor in seconds, find-first routes with stand-ins, and a polish list; a Filter Forge palette as a forge command that finds renders already made, a tick to try any filter as a full material, and the version and licence line on every Filter Forge result
+
+- studio.run now accepts the Studio's queue command: a long job (a full-size focus stack, leaf cards, a model) is added and answers at once with a job id, then runs to its end on its own; status and cancel through the same command.
+- studio.run now also accepts the Studio's stacks, foliage, blender, model and intake commands.
+
+## Trees grown in the shape of their species; out-of-memory work moves to a CPU/GPU lane; stop reasons and a clean pause; measured textures from the Studio
+- Tree crowns by shape (cone, tiers, columnar, vase, round_spreading, weeping, multi_stem) inside the grower, with foliage as plumes along the limbs for conifers; a sheet without a shape grows exactly as before
+- Needle, scale, frond and broadleaf cards painted per season; blossom, fruit and autumn colour; fluted feet, peeling bark, measured bark maps
+- A species-sheet gate: a sheet rendered in every season beside its reference, and a grown tree held until its sheet is marked as looked at (a game setting)
+- Out of memory is its own failure: never retried on the card alone; a hybrid lane with decoders that free the card, then fall back to the processor at full resolution; the daily redo no longer loops a repeated failure
+- Rows and hedges made one plant at a time, each turned and sized differently
+- The glTF exporter's Draco notice no longer shows as an error
+- The world queue records why it stopped and the gap; pause and resume scripts free the graphics card cleanly
+- The Studio's measured maps on the Libraries shelf, each map marked measured or estimated
+
+## BUILD 100: interiors — rooms measured, furnished by an interior dresser, and two material faults found
+- An interior dresser (forge/threed/interiors.py, docs/INTERIORS.md): rooms furnished by role (fixed, wall, corner, centre, aisle, rows, yard), with walks, doorways, anchors and the hero's sight line kept clear; a model may stand for greybox solids; states and alternates share a spot; the best of several seeds kept
+- 200 new indoor models on the world list for one town, in 18 new list files
+- Real footprints of delivered models (forge/threed/footprints.py) and false metal taken off models whose words name no metal (forge/threed/not_metal.py, tested)
+- Waiting packages: the area measure learns rooms cut by the rules, furniture solids and states; the stage drops solids a delivered model stands for and writes a height and fit for things sized by height; tests (b100_1); five places' room dressing (b100_2)
+
+## Four-legged animals that move: a pack skeleton fitted inside the body, every clip measured from the exported file
+- A still animal (made before it could be given a skeleton) now approves and delivers as its one model file, marked as a still figure; an animal straightened or let through is checked as a thing and stays an animal
+- An animated animal pack read without Blender (bone chains, rest measurements, clips); which pack animal stands in for which kind of animal, by kind only, held when the kind cannot be told
+- The pack's skeleton fitted into a made body: landmarks found from shape, a thin-plate warp refined onto the surface, seams welded, bone heat on an enlarged closed copy; the pack's foot bones ship renamed under the lower legs (they carry the paws)
+- Clips transferred bone by bone; strides scaled by leg length; feet placed by a two-bone reach and planted on a straight line at one ground speed on the walk and run; an optional calmer tail
+- A skinned glTF played in numpy; an animal check reading feet, stretch, open seams and outline from the exported file, judged against the pack animal's own clips; side and three-quarter strips
+- New animals go through the route on the processor; a world-fix command gives motions to animals already made; an animal whose five required clips fail keeps its still figure and is held with its numbers
+- Keyed sit and lie written but off by default (not good enough yet)
+
+## A pack downloader for CC0 asset sites
+- Many textures, HDRI skies or models at once from Poly Haven and ambientCG onto the Libraries shelf, each with its licence line, through the sites' own APIs (never their web pages), with one User-Agent naming the tool
+- A plan first (every asset, its size, what is already on the shelf), downloads only on a yes; resumable; a STOP file; checksums and sizes checked; three tries with a growing wait; a disk guard; zips unpacked only inside their own folder
+- From a category and words, or from a list file; a credits page for every fetched asset; a .bat that asks one question at a time
+- "Everything the game may need": a needs list (the game's own, else a broad default shipped with the forge) planned in order, each asset once, the total shown in GB against free space before a yes, then fetched most-useful-first and resumable
+- Run words for the .bat files that had no answer on a Mac (in a waiting package)
+- An entry that finds nothing on a site is named in the plan and the log; the log tells an asset planned earlier from one not available; planning the needs from the command line no longer ends in the help text
+- An intake for packs downloaded by hand: zips or folders from a drop folder, the licence read from the pack itself (CC0, public domain, CC-BY, MIT taken; non-commercial or unreadable held aside with the reason), unpacked only inside its own folder onto the Libraries shelf; nothing deleted
+
+## Blender profiles
+- New add-ons in profiles: cloud layers (sky), layered terrain shading (terrain), mesh repair (retopo_bake), a material library (materials), vertex and shape-key animation (animals, people), quick skin meshes on armatures (animals), lip sync (people), and two new profiles, lighting (three-point lights for strips and portraits) and imports (.3ds); an add-on whose models carry no licence to ship is in no profile
+
+## Props from the shelf: a world-list thing that is already on the Libraries shelf is taken from it, not made
+- Candidates for a world-list entry from the shelf's models: words (id, name, tags, plurals, a few synonyms), then real size within x1.6, never for a body, tree, building or animal; only the API sources (hand-downloaded packs are never candidates)
+- Contact sheets drawing each candidate from its own colour maps, front and three-quarter under one light, beside the entry's words; the decision is a look (a pick or no fit, with a line why), kept in the game's own folder
+- A picked entry needs no picture and no graphics card: the shelf files are only read and packed into one .glb, kept at their own scale within 5% (else scaled and said), checked for level, size and blank glass, stood on the floor
+- Loose pieces are reported, never held, for a modelled thing (it is built of separate parts) and nothing is taken off; a shelf model is not tidied
+- The Review & approve card says "From the shelf: <site> - <name> (<licence>). Not made here." with the model's own picture; its licence line reaches the delivery record and the provenance says it was taken, not made
+- Held and failed things that gain a pick go back in line; things already made are never swapped
+- Two correspondent names in suite modules removed, and marking a tree species as looked at now goes through the approvals setting (in a waiting package)
+
+- Real materials on made models: forge/materials/realmat.py reads a made model's material class from its words, projects a shelf material's normal, roughness and occlusion triplanar at real size onto the model's own atlas (route A: its colour kept; route B: regions replaced, tinted to the model's own colour), sets metal by the class, and writes only the three pictures back: geometry and unwrap byte for byte. Measured against the model as made (colour difference, roughness spread, fine relief, metal, seams); refused past the limits.
+- forge/materials/realmat_run.py: measure, trial (both routes with strips), run (one model at a time, resumable, STOP file, k/n parts) and status; each result that passes becomes a new try in Review & approve beside the old one, never approved by the run.
+- forge/threed/blender/strip_light.py: strips under a sun carried across a model, front, three-quarters and close, Cycles on the processor only.
+- real_materials.bat and world-fix real-materials; licence keys for the step and for Poly Haven and ambientCG sets (waiting package).
+
+- Real materials: bare metal keeps a model's own metal channel (forcing it over a whole model turned paint and cloth to chrome); `run --again --only …` makes chosen things again, clearing their old strip frames first.
+
+## A game adapter's place plans: three more places written and compiled
+- No forge code changed. Learned and noted: an interior place carries no terrain block; "concrete" as ground has only a colour (use a textured word); things are scaled to the plan's box, so a plan gives a delivered model its made size.
+
+## Blender takes turns, so several build sessions can share one PC
+- forge/blenderrun.py: at most forge.json lanes.blender_at_once Blender runs at once (2 if unset); the others wait their turn (up to lanes.blender_turn_wait_minutes, 30 if unset) and say so; a turn is free again when its Blender ends; python -m forge.blenderrun turns lists who holds one
+- Waiting package 2026-11-26_b111_blender_turns: the forge's own Blender runs (place compile, the world queue's steps) take the same turns
+- docs/CLAUDE.md: the turns described; tests: tests/test_build111_blender_turns.py
+
+## A desk for another assistant: it reads what the owner allows and proposes; it changes nothing
+- forge/desk: a game's seats, a path guard (no climbing, no drives, no links, never-list, git-ignored, text only, paged reads, a time-boxed search), trays for asks, findings, code proposals and picture requests, states that only move forward, decisions that always carry a reason, and a log of every read and every change
+- forge/deskserver: the seat's own connector with only desk_* tools (stdio, or HTTP on 127.0.0.1 only); it imports nothing that approves, delivers or queues
+- Pictures an outside app cannot pass to a tool come in by hand: downloads saved to an inbox are paired with their requests by the order the seat said it made them, each pairing confirmed with one click
+- The connector for assistants gains desk.* operations (ask for a read-through or a picture, read hand-ins, decide each with a reason, pair pictures); what a seat may read stays the owner's alone
+- The suite gains a Desk area named for the game's seat: code proposals opened beside the files they would change, findings with a scoreboard per kind of ask, picture requests with the inbox, read-throughs to copy and paste back by hand, what the seat may read, what it read
+- A throwaway door test for an outside app's custom connector (a cloudflared quick tunnel with a secret address, pinned and checksum-checked) and what it found: ordinary chats work, about a minute per call, no picture passes either way
+- desk_check.bat; docs/DESK.md, docs/DESK_DOOR_TEST.md; tests/test_build112_desk.py; the tools list gains cloudflared (Apache-2.0)
+
+## Game adapter data: one place's dressing and plan carry which states each thing stands in
+- A held change put in: per-thing states in a dressing file and its plan (the forge already wrote and compiles them).
+
+## The desk's internet door: opened by its owner, shut by default, tested from outside before use
+- desk_open.bat / desk_close.bat: the desk's own connector (desk_* tools only) behind a cloudflared quick tunnel, a new address and a new random secret in its path every time it opens; nothing else of the forge is ever served
+- Before the address is handed out it tries itself from outside: no secret gets 404, a never-listed read is refused; on a failure it shuts itself
+- Every request logged with the secret hidden; a calls-per-minute cap, a body-size cap, results capped; an open/shut light in the Desk area from a heartbeat (a closed window or a restart reads as shut)
+- requirements-mcp.txt pins the HTTP libraries the connector already brought (all MIT or BSD); tests for the door's gate, cap and outside test on 127.0.0.1
+
+## Place plans: two more built cell for cell from a game's 2D map (walls read from the map's wall cells, interiors seen into); a plan names its things' delivered models so nothing is remade
+
+## A trial list of character bodies with reworded picture prompts
+- A game's world list gained a trial file: the same bodies asked again in new words (arm gap described, hair kept behind the body, lifelike words for young characters), as new things beside the old ones.
+
+- A local shelf beside the forge (local/libraries/, never pushed) for downloaded models that may not be redistributed and for things built by rule: every download shelved as one .glb with its surfaces wired, a picture and its real size, through Blender on the processor; no licence, no shelf (a licence.json beside a download, or the licence an asset carries; "skip" keeps a looked-at asset off with its reason); CC-BY credits travel with the model.
+- A rule kit (job threed_rule): 24 families of props built in seconds on the processor with real CC0 surfaces and no graphics card - crates, pallets, boxes, drums, fences, gates, railings, shelving, workbenches, signs (blank or lettered from text), pipes, cables, sandbags, jersey barriers, roadblocks, rubble heaps, tables, chairs, benches, filled bookshelves, ivy, framed panels carrying a picture and glass cases with clear glass; sizes, wear, colour and a seed as settings.
+- Find-first routes: every open thing on a world list is routed found, built by rule, stand-in-then-generate, or generate, from its head noun and what its words ask for; stand-ins are never picks; contact sheets of shelf candidates.
+- A polish list (python -m forge.world polish; Art > Polish in the Workbench): every found model, rule-built thing and stand-in a game shows, grouped by place, with a priority and "keep the found one" that survive every rewrite.
+- An open-licence downloader for sources whose terms allow programs (Sketchfab CC0/CC-BY, Smithsonian CC0), one request a second, keys read for one run and never stored; it refuses low-poly, stylised and fan-art models.
+- Waiting package 2026-11-27_b108_local_shelf: the world queue's shelf reads the local shelf too.
+
+## The number of steps a 3D thing's picture is painted in can be set
+- forge.json comfy.flux2.steps sets it for every picture the world queue paints; a thing on the world list may give its own with picture_steps. Unset, the model's own default is used as before.
+
+## BUILD 115 Part 0: hair as its own piece, the add-ons read and three routes tried
+- docs/BLENDER_ADDONS.md: hair read live from Blender 5.3 (108 modules, 95 enabled). New since 11-23: Wiggle 2, VRM, Substance 3D, Substance Textures Importer. No hair-grooming add-on is installed.
+- forge/threed/blender/profiles.json: new profile `hair` (MPFB, Wiggle Bones, Wiggle 2, VRM, AnimAll, Rigify). Licence lines for VRM and Wiggle 2.
+- docs/FIND_FIRST.md: hair has a shelf of its own (the rule; the shelf code follows).
+- unpack_pocolov_hair_03.bat: unpacks a .rar hair download with Windows tar so Blender can open it.
+- Trial scripts and pictures are in local/ (git-ignored): the downloaded hair is not ours to push.
+
+## The Filter Forge palette as a forge command; tick a filter to try it as a full material; the version and licence line on every Filter Forge result
+- `filter-forge palette plan | render | tries | sheets | find | list | try | status`: one small render of every texture filter installed. Where a game keeps its palette is a small dict in that game's own folder; the forge names no game
+- Renders already made are found from the finished jobs' file names alone and kept, never made again; a job file is opened once and remembered. The newest render of a filter wins; a filter whose render ran out of time is left out and named, and can be retried with a longer limit
+- The palette's batches run in their own window, taking only their own jobs: the art worker, the world queue and other waiting jobs are left alone
+- A palette page in the suite (Art -> Filter Forge palette): by category, a search box, and a tick beside each filter; the ticked are queued as one every-channel material try each, signed, at the back of the art queue, and arrive in Review
+- Connector operations `filterforge.palette` (read) and `filterforge.try` (change, with a dry run)
+- The newest installed Filter Forge is used, from the configured path and the tool registry's paths (a second, older version listed); a configured path can be pinned
+- Every Filter Forge result's provenance carries the program's version, its path and a one-line licence record; a licence entry may cover every update of one major version; the licence report lists outside tools' licence records (driver half in a waiting package)
+- Tests for all of it
+

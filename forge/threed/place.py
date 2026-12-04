@@ -9,6 +9,7 @@ floor plans' own axes); up is z.
     solids      [...]   plan-built: modelled whole by the compiler (forge/threed/blender/build_stage.py) — walls,
                         chimneys, furniture, fences — in the proof's format (rect or circle, h, z, mat, face); a round
                         hall's curved bands are an `arc` [cx, cy, r_in, r_out, a0, a1] and its rows of seats `seats`
+                        (BUILD 44); a wall at any angle is a `poly` [[x, y], ...] with `h` or a sloped `tops` (BUILD 123);
                         (BUILD 44); a solid may stand below the ground (negative z) where the place sets `base_z`
     things      [{id, kind building|prop|vehicle|tree|panel|body, at [x, y], z, turn, footprint [x, y, w, d],
                   size_m {height|width|depth}, tier, words, species, seed, enter plan-built|shell|closed, listed_in,
@@ -91,8 +92,17 @@ def check(place: dict) -> list[str]:
         if t.get("kind") == "building" and t.get("enter", "closed") == "closed" and t.get("door") and not t.get("closed_line"):
             out.append(f"{tid}: a door that doesn't open says why, in the town's own words (closed_line)")
     for s in place.get("solids") or []:
-        if not s.get("mat") or not (s.get("rect") or s.get("circle") or s.get("cyl") or s.get("roof") or s.get("arc")):
-            out.append(f"solid {s.get('id', '?')}: a solid needs a material and a rect, a circle (or the proof's cyl), an arc or a roof")
+        if not s.get("mat") or not (s.get("rect") or s.get("circle") or s.get("cyl") or s.get("roof") or s.get("arc") or s.get("poly")):
+            out.append(f"solid {s.get('id', '?')}: a solid needs a material and a rect, a circle (or the proof's cyl), an arc, a poly or a roof")
+        if s.get("poly") is not None:                                    # BUILD 123: a prism over any polygon
+            pts = s["poly"]
+            ok = isinstance(pts, list) and len(pts) >= 3 and all(isinstance(q, (list, tuple)) and len(q) >= 2 for q in pts)
+            if not ok:
+                out.append(f"solid {s.get('id', '?')}: a poly is three or more corners [[x, y], ...]")
+            elif s.get("tops") is not None and (not isinstance(s["tops"], list) or len(s["tops"]) != len(pts)):
+                out.append(f"solid {s.get('id', '?')}: tops gives one height per corner of its poly ({len(pts)})")
+            elif s.get("tops") is None and float(s.get("h", 0.0)) <= 0.0:
+                out.append(f"solid {s.get('id', '?')}: a poly needs a height (h) or its tops")
         if s.get("arc") and (len(s["arc"]) < 6 or float(s["arc"][3]) < float(s["arc"][2]) or float(s["arc"][5]) <= float(s["arc"][4])):
             out.append(f"solid {s.get('id', '?')}: an arc is [cx, cy, r_in, r_out, a0, a1] with r_out ≥ r_in and a1 > a0")
         if s.get("show") and s.get("show") not in ("outside", "inside"):
@@ -202,19 +212,96 @@ def with_dressing_out(place: dict, place_path) -> dict:
         return place
     have = {t.get("id") for t in place.get("things") or []}
     extra = []
+    # BUILD 100: a thing the world list sizes by its height (a utility pole, a lamp post, a flagpole) is fitted on the stage
+    # by its height, not by its ground box: a pole whose crossarm came out 4 m wide was otherwise shrunk to a fifth
+    tall = _sized_by_height(Path(place_path))
     for it in items:
         if not isinstance(it, dict) or it.get("id") in have or not it.get("model") or not it.get("at"):
             continue
         kind = it.get("kind") if it.get("kind") in WORLD_KIND else "prop"
         w, d = (list(it.get("box_m") or [1.0, 1.0]) + [1.0])[:2]
-        extra.append({"id": it["id"], "kind": kind, "model": it["model"], "at": it["at"], "turn": float(it.get("turn") or 0),
-                      "size_m": {"width": float(w), "depth": float(d)}, "label": it.get("label") or it["id"],
-                      "listed_in": "dressing kit", "by": "dresser"})
+        e = {"id": it["id"], "kind": kind, "model": it["model"], "at": it["at"], "turn": float(it.get("turn") or 0),
+             "size_m": {"width": float(w), "depth": float(d)}, "label": it.get("label") or it["id"],
+             "listed_in": "dressing kit", "by": it.get("by") or "dresser"}
+        # BUILD 100 (the interior dresser): a thing hung on a wall keeps its height; a thing of some states only (Bill's
+        # house: peace_a, peace_b, peace_c) says which; a crowd (booths, desks) is not a repeat; what it stands for is kept
+        # BUILD 105: and the dresser's "scale" (a single shrub set down 0.86-1.12, so no two neighbours match); the game's
+        # placer honours it (Stage.gd, StageLifeModel.thing_scale), default 1
+        for k2 in ("z", "states", "alt", "crowd", "stands_for", "room", "scale"):
+            if it.get(k2) not in (None, "", [], False):
+                e[k2] = it[k2]
+        if it.get("height_m"):
+            e["size_m"]["height"] = float(it["height_m"])
+        if str(it["model"]) in tall and kind not in ("tree", "body"):
+            e["size_m"]["height"] = tall[str(it["model"])]
+            e["fit"] = "height"
+        extra.append(e)
     if not extra:
         return place
     out = dict(place)
     out["things"] = list(place.get("things") or []) + extra
     return out
+
+
+def _sized_by_height(place_path: Path) -> dict:
+    """model id -> height (m), for world-list entries whose real size is given as a height and no width (the game's
+    wanted_3d lists beside the places folder). BUILD 100."""
+    wanted = Path(place_path).resolve().parent.parent / "wanted_3d"
+    out: dict = {}
+    if not wanted.exists():
+        return out
+    for q in wanted.glob("*.json"):
+        if q.name.startswith("_"):
+            continue
+        try:
+            rows = json.loads(q.read_text(encoding="utf-8")).get("entries") or []
+        except (OSError, ValueError, AttributeError):
+            continue
+        for e in rows:
+            rs = e.get("real_size_m") if isinstance(e, dict) else None
+            if isinstance(rs, dict) and rs.get("height") and not rs.get("width") and not rs.get("depth"):
+                out.setdefault(str(e.get("id")), float(rs["height"]))
+    return out
+
+
+def delivered_models(games_root, gid: str) -> set:
+    """The model ids delivered into the game (games/<game>/delivered.json, newest last; an undo takes one back)."""
+    if games_root is None:
+        return set()
+    p = Path(games_root) / gid / "delivered.json"
+    try:
+        rows = json.loads(p.read_text(encoding="utf-8")).get("entries") or []
+    except (OSError, ValueError):
+        return set()
+    have: set = set()
+    for r in rows:
+        mid = str(r.get("wanted") or "").rsplit("/", 1)[-1]
+        if not mid:
+            continue
+        if str(r.get("action") or "").startswith("undo") or r.get("undone"):
+            have.discard(mid)
+        elif r.get("action") == "delivered":
+            have.add(mid)
+    return have
+
+
+def stood_for_delivered(place: dict, place_path, games_root, gid: str) -> set:
+    """The plan solids whose stand-in model is delivered: the dressing's things that name `stands_for` (BUILD 100)."""
+    p = Path(place_path).with_name(f"{place['id']}.dressing_out.json")
+    if not p.exists():
+        return set()
+    try:
+        items = json.loads(p.read_text(encoding="utf-8")).get("items") or []
+    except (OSError, ValueError):
+        return set()
+    have = delivered_models(games_root, gid)
+    gone: set = set()
+    for it in items:
+        if isinstance(it, dict) and it.get("stands_for") and str(it.get("model") or "") in have:
+            gone |= set(it["stands_for"])
+    if gone:
+        log.info("  %d greybox solids give way to their delivered models: %s", len(gone), ", ".join(sorted(gone)))
+    return gone
 
 
 def things_list(place: dict) -> dict:
@@ -226,6 +313,8 @@ def things_list(place: dict) -> dict:
                      "box_m": _box(t), "enter": t.get("enter") or ("closed" if t["kind"] == "building" else None),
                      "door": t.get("door"), "closed_line": t.get("closed_line"), "plan_built": t.get("enter") == "plan-built",
                      **({"rooms": t["rooms"]} if t.get("rooms") else {}),
+                     **({"states": list(t["states"])} if t.get("states") else {}),
+                     **({"fit": t["fit"]} if t.get("fit") else {}),
                      **({"z": float(t["z"])} if t.get("z") is not None else {})})
     return {"place": place["id"], "name": place.get("name") or place["id"], "size": place.get("size"),
             "road": (place.get("road") or {}).get("type"), "dust": DUST.get((place.get("road") or {}).get("type") or "", False),
@@ -381,6 +470,11 @@ def compile_place(cfg: dict | None, gid: str, place_path, out_dir, env=None, pyt
     # the compiler reads the proof's format: solids, plus the ground's kerbs and the plan-built things' own solids
     plan = {k: place.get(k) for k in ("id", "size", "ground", "solids", "lighting", "anchors")}
     plan["solids"] = list(place.get("solids") or [])
+    # BUILD 100: a delivered model that stands for greybox solids of the plan (Bill's couch for couch_back and couch_seat,
+    # a diner booth for its benches and table) takes their place on the stage; until it is delivered the solids stand
+    gone = stood_for_delivered(place, place_path, games_root, gid)
+    if gone:
+        plan["solids"] = [s_ for s_ in plan["solids"] if s_.get("id") not in gone]
     # BUILD 63: the look's compiler switches pass through (windows open, trim, bevel, pictures left to the engine), and a
     # place's dressing list (its small things) is copied beside the stage — the game lights its lit candles and lamps.
     for k in LOOK_SWITCHES:

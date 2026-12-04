@@ -85,6 +85,10 @@ del "%TEMP%\rpgforge_untrack.txt" 2>nul
 git add -A
 rem BUILD 27: the Mac launchers need the executable bit, which a Windows disk can't hold - git records it instead.
 git update-index --chmod=+x install_mac.command forge.command 2>nul
+rem Size guard (2026-12-03): never commit or push more than 300 MB of new files. Nothing is committed if it stops.
+ver >nul
+if exist tools\push_size_guard.ps1 powershell -NoProfile -ExecutionPolicy Bypass -File tools\push_size_guard.ps1
+if errorlevel 3 goto toobig
 if defined USEFILE git commit -F "%MSGFILE%"
 if not defined USEFILE git commit -m "!MSG!"
 if errorlevel 1 echo (nothing new to commit - pushing anything already committed)
@@ -113,6 +117,13 @@ echo Pushed. Latest commits:
 git --no-pager log --oneline -n 5
 pause
 exit /b
+
+:toobig
+echo.
+echo Nothing was committed and nothing was pushed. Every file is still on this PC.
+echo Tell Claude what the list above shows, or add the folder to .gitignore, then run push.bat again.
+pause
+exit /b 1
 
 :nogit
 echo git is required: https://git-scm.com/download/win

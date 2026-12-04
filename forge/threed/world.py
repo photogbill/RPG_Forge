@@ -80,7 +80,8 @@ SMILE_PHRASE = re.compile(
 MAKING_FIELDS = ("kind", "tier", "words", "image", "real_size_m", "seed", "model", "panel", "species", "faces", "texture",
                  "rig_kind", "skip_motions", "head_words", "shared_body", "wreck_of", "damage", "glow", "adopt", "no_straighten")
 # BUILD 40's fields count only when an entry has them, so a thing made before them keeps its hash (and isn't made again)
-MAKING_FIELDS_SET = ("seated", "carried_object", "expects", "age", "flame", "back_image", "back_words", "face_ref")
+MAKING_FIELDS_SET = ("seated", "carried_object", "expects", "age", "flame", "back_image", "back_words", "face_ref",
+                     "from_shelf")                       # BUILD 103: a shelf pick is made another way
 
 
 class WorldError(ValueError):
@@ -169,6 +170,7 @@ def normalise(raw: dict, defaults: dict | None = None, file: str = "") -> dict:
     if e.get("needs_words") and not words:                 # BUILD 34: a place's thing nobody has described: held
         e["hold"] = True
     elif kind in ("body", "prop", "building", "cloth") and not (words or e.get("image") or e.get("adopt") or e.get("wreck_of")
+                                                         or e.get("from_shelf")
                                                          or (e.get("shared_body") and e.get("head_words"))):
         raise WorldError(f"{eid}: say what it looks like (words) or give a picture (image)")
     size = e.get("real_size_m") or {}
@@ -189,6 +191,17 @@ def normalise(raw: dict, defaults: dict | None = None, file: str = "") -> dict:
     if is_mesh_thing(out) and not out.get("superseded_by"):
         # BUILD 73 part 8: asked as a cut-out the first time — never made as a solid that then fails "thin parts"
         out.update(needs_panel=True, hold=True)
+    try:                                                   # BUILD 131 Part 2: the route, and the colour plan, said out loud
+        from . import judge, route
+        g = route.guess(out)
+        out.update(route=g["route"], route_why=g["why"], route_by=g["by"])
+        cp = judge.colour_plan(out)
+        out.setdefault("lift_stop", cp["lift_stop"])
+        out.setdefault("match_colours", cp["match_colours"])
+        if cp["why"]:
+            out["colour_plan_why"] = cp["why"]
+    except Exception as ex:  # noqa: BLE001 — a guess that breaks leaves the entry as it was: the card
+        log.warning("%s: no route guessed (%s)", eid, ex)
     return out
 
 
@@ -198,6 +211,7 @@ def load(cfg: dict | None, gid: str) -> tuple[list[dict], list[str]]:
     entries, problems, seen = [], [], {}
     if not d.is_dir():
         return entries, problems
+    picks = shelf_picks(cfg, gid)
     for n, p in enumerate(sorted(x for x in d.glob("*.json") if not x.name.startswith("_"))):
         data = _read(p, None)
         if data is None:
@@ -214,6 +228,8 @@ def load(cfg: dict | None, gid: str) -> tuple[list[dict], list[str]]:
             if not isinstance(raw, dict):
                 problems.append(f"{p.name}: entry {k + 1} isn't an object")
                 continue
+            if picks and isinstance(raw.get("id"), str) and slug(raw["id"]) in picks:
+                raw = {**raw, **picks[slug(raw["id"])]}          # BUILD 103: taken from the shelf, not made
             try:
                 e = normalise(raw, defaults, p.name)
             except WorldError as ex:
@@ -308,7 +324,7 @@ MESH_WORDS = ("chain-link", "chainlink", "chain link", "wire mesh", "mesh fence"
 def is_mesh_thing(e: dict) -> bool:
     """BUILD 73 part 8: words that name mesh, netting, chain-link, a grille, lattice, a net or wire — such a thing is planned
     as a cut-out panel from the start (BUILD 40's method), not as a solid that then fails "thin parts"."""
-    if e.get("kind") not in ("prop", "building") or e.get("panel") or e.get("adopt") or e.get("solid_ok"):
+    if e.get("kind") not in ("prop", "building") or e.get("panel") or e.get("adopt") or e.get("solid_ok") or e.get("from_shelf"):
         return False
     low = " " + str(e.get("words") or "").lower() + " "
     return any(w in low for w in MESH_WORDS)
@@ -570,7 +586,24 @@ def blender_python_of(cfg: dict | None, given=None):
 
 
 def needs_card(e: dict) -> bool:
-    return e["kind"] in ("body", "prop", "building") and not e.get("adopt")
+    return e["kind"] in ("body", "prop", "building") and not e.get("adopt") and not e.get("from_shelf")
+
+
+def shelf_picks(cfg: dict | None, gid: str) -> dict:
+    """BUILD 103: the game's shelf picks (`wanted_3d/_shelf_picks.json`), as the fields they add to an entry:
+    {id: {"from_shelf": "<source>/<asset id>", "shelf_scale": "own" | "longest" | None}}. A no-fit adds nothing."""
+    try:
+        from . import shelf_match
+        pk = shelf_match.load_picks(cfg, gid)
+    except Exception as ex:  # noqa: BLE001 — a broken picks file never stops the queue; the things are made as before
+        log.warning("shelf picks not read (%s) — everything is made as before", ex)
+        return {}
+    out = {}
+    for eid, v in pk.items():
+        key = shelf_match.pick_of(pk, eid)
+        if key:
+            out[slug(eid)] = {"from_shelf": key, **({"shelf_scale": v["scale"]} if v.get("scale") else {})}
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ making one thing
@@ -604,6 +637,9 @@ class _Beat:
                   "step": "starting", "since": _now(), "waiting": ""}
         self._stop = threading.Event()
         self._t = threading.Thread(target=self._loop, daemon=True)
+        self.how = ""                                       # BUILD 99: why it stopped, said by run() before it leaves
+        from . import stops
+        self.d["last_stop"] = stops.read_previous(self.p, _read(self.p, {}))
 
     def set(self, **kw) -> None:
         if "step" in kw or "item" in kw:
@@ -619,18 +655,33 @@ class _Beat:
             pass
 
     def _loop(self):
+        last = time.time()
         while not self._stop.wait(20):
+            now = time.time()
+            if now - last > 120:                            # BUILD 99: 20 s asked, minutes passed: the computer slept
+                from . import stops
+                self.d["slept"] = stops.slept(self.d.get("slept"), last, now)
+                log.info("the computer was asleep (or the process suspended) for %d minutes", round((now - last) / 60))
+            last = now
             self.write()
 
     def __enter__(self):
         self.write()
         self._t.start()
+        from . import stops
+        stops.on_window_close(lambda: self._goodbye("window closed"))
         return self
 
-    def __exit__(self, *exc):
-        self._stop.set()
-        self.d.update(step="stopped", item=None, stopped=_now())
+    def _goodbye(self, how: str) -> None:
+        from . import stops
+        self.d.update(step="stopped", item=None, stopped=_now(), stopped_how=stops.record(how, self.d.get("item")))
         self.write()
+
+    def __exit__(self, exc_type, exc, tb):
+        self._stop.set()
+        how = self.how or ("ctrl+c" if exc_type is KeyboardInterrupt else
+                           f"crashed: {exc_type.__name__}: {str(exc)[:200]}" if exc_type else "ended")
+        self._goodbye(how)
 
 
 def launcher_state(cfg: dict | None, gid: str) -> dict:
@@ -643,9 +694,10 @@ def launcher_state(cfg: dict | None, gid: str) -> dict:
         from .cardlock import _pid_alive
         if _pid_alive(int(d["pid"])) is False:
             alive = False
+    from . import stops
     return {"running": alive, "item": d.get("item") if alive else None, "step": d.get("step"), "since": d.get("since"),
             "started": d.get("started"), "waiting": d.get("waiting") if alive else "", "beat_age": round(age),
-            "stopped": d.get("stopped")}
+            "stopped": d.get("stopped"), "last_stop": stops.last_stop(d, alive)}
 
 
 def _stop_asked(cfg, gid) -> bool:
@@ -698,7 +750,8 @@ def make(cfg: dict | None, gid: str, e: dict, art_url: str | None = None, env=No
     st = {"state": "making", "started": st.get("started") if resumed else _now(), "tries": tries, "hash": making_hash(e),
           "folder": _rel(cfg, out), "kind": e["kind"], "tier": e["tier"], "history": list(st.get("history") or [])[-20:],
           **{k: st[k] for k in ("gate_override", "reuse_body", "colour_released", "as_made", "colour_gain", "colour_mode",
-                                "gate_carry") if st.get(k)}}
+                                "gate_carry", "hybrid", "oom") if st.get(k)}}
+    hybrid_run = bool(st.get("hybrid"))                      # BUILD 99: made in the hybrid lane (CPU/GPU), at full size
     write_state(cfg, gid, e["id"], st)
     h = logging.FileHandler(out / "run.log", encoding="utf-8")
     h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s", "%H:%M:%S"))
@@ -712,14 +765,19 @@ def make(cfg: dict | None, gid: str, e: dict, art_url: str | None = None, env=No
                  f"; first appears: {e['first'].get('where')}" if e["first"].get("where") else "")
         route = {"body": _make_body, "prop": _make_thing, "building": _make_thing, "panel": _make_panel, "tree": _make_tree,
                  "cloth": _make_thing}[e["kind"]]
-        if e.get("adopt"):
+        if e.get("from_shelf"):
+            route = _from_shelf
+        elif e.get("route") in ("flat", "lettered", "glass") and e["kind"] == "prop" and not e.get("adopt"):
+            from . import route as _route              # BUILD 131 Part 2: built by rule, never the card
+            route = _route.make
+        elif e.get("adopt"):
             route = _adopt
         elif e["kind"] == "body" and e.get("shared_body"):
             route = _make_head_on_body
         elif e.get("wreck_of"):
             route = _make_wreck
         res = route(cfg, gid, e, out, art_url=art_url, env=env, blender_python=blender_python, use_lock=use_lock, beat=beat,
-                    local_out=local_out)
+                    local_out=local_out, hybrid=hybrid_run)
         if res.get("state") == "made" and e.get("glow") and res.get("model"):
             res = _add_glow(cfg, e, res)
         if res.get("state") == "made" and e.get("flame") and res.get("model"):
@@ -735,6 +793,18 @@ def make(cfg: dict | None, gid: str, e: dict, art_url: str | None = None, env=No
         st.update(res, tries=max(0, tries - 1), started=None)
         write_state(cfg, gid, e["id"], st)
         return st
+    from . import stops
+    if res.get("state") == "failed" and stops.parked(world_dir(cfg, gid), res.get("error")):
+        st.update(state="wanted", tries=max(0, tries - 1), started=None, parked=_now())   # BUILD 99: paused now, no try spent
+        st.setdefault("history", []).append({"at": _now(), "state": "parked (art paused)", "by": "the queue"})
+        write_state(cfg, gid, e["id"], st)
+        log.info("%s: parked — the art was paused; it is taken up again first, with no try spent", e["id"])
+        return st
+    from . import hybrid as _hybrid
+    res = _hybrid.after_failure(st, res, hybrid_run)          # BUILD 99: out of memory never loops on the card alone
+    if res.get("state") == _hybrid.STATE:
+        log.info("%s: out of memory at %s on the card alone — moved to the hybrid lane (full resolution)", e["id"],
+                 (res.get("oom") or {}).get("step") or "a step")
     st.update(res)
     st["seconds"] = secs + int((st.get("seconds_before") or 0))
     st["finished"] = _now()
@@ -779,6 +849,13 @@ def _paint_spec(cfg, gid, e, model: str) -> dict:
             from . import rules
             words, always, sw_notes = rules.body_word_rules(words, always)     # BUILD 40: what the second run taught
             notes += sw_notes
+    if not e.get("image"):
+        from . import judge                               # BUILD 131 Part 2: faults in the words, taken out before painting
+        words, jn = judge.words_fix(words, e)
+        notes += jn
+    obj.update(kind=e["kind"], tier=e["tier"], words=words)
+    if e.get("lift_stop") and not e.get("image"):
+        obj["lift_stop"] = int(e["lift_stop"])
     if e.get("image"):
         img = _resolve(cfg, gid, e["image"])
         if not img or not img.exists():
@@ -803,9 +880,18 @@ def _paint_spec(cfg, gid, e, model: str) -> dict:
             obj[k] = str(_resolve(cfg, gid, e[k])) if k == "back_image" else e[k]
     if e["kind"] == "body":
         # BUILD 40: what the picture gate holds the picture to, when the entry says it outright
-        for k in ("expects", "age", "seated", "carried_object", "gate_tries"):
+        for k in ("expects", "age", "seated", "carried_object", "gate_tries", "picture_steps"):
             if e.get(k) not in (None, "", {}):
                 obj[k] = e[k]
+        # the owner, 2026-11-29: every person's picture is painted in at least 19 steps, whatever the entry or forge.json
+        # asks (forge.json comfy.people_min_steps raises the floor; nothing lowers it below 19)
+        _comfy = (cfg or {}).get("comfy") or {}
+        try:
+            _floor = max(19, int(_comfy.get("people_min_steps") or 0))
+            _asked = int(obj.get("picture_steps") or (_comfy.get("flux2") or {}).get("steps") or 0)
+        except (TypeError, ValueError):
+            _floor, _asked = 19, 0
+        obj["picture_steps"] = max(_floor, _asked)
     spec = {"batch": f"world_{gid}_{e['id']}"[:60], "models": [model], "resolutions": [1024], "faces": faces, "texture": texture,
             "minutes_per_model": int(e.get("minutes") or 60),
             "picture": {"unet": e.get("unet") or "flux-2-klein-4b.safetensors", "size": 1024, "seed": obj["seed"],
@@ -814,16 +900,35 @@ def _paint_spec(cfg, gid, e, model: str) -> dict:
     return {"spec": spec, "notes": notes, "words": words, "always": always}
 
 
-def _make_thing(cfg, gid, e, out, art_url=None, use_lock=True, beat=None, local_out=None, env=None, blender_python=None, **_):
+def _make_thing(cfg, gid, e, out, art_url=None, use_lock=True, beat=None, local_out=None, env=None, blender_python=None,
+                hybrid=False, **_):
     from . import bodies
     model = e.get("model") or model_for(e["kind"])
     p = _paint_spec(cfg, gid, e, model)
+    p["spec"]["gate"] = e.get("gate") not in (False, "off") and not e.get("image") and \
+        not read_state(cfg, gid, e["id"]).get("gate_override")          # BUILD 131 Part 2: things are judged too
+    if hybrid:                                               # BUILD 99: the hybrid lane — the same picture, the hybrid decoders
+        from . import hybrid as _hybrid
+        p["spec"]["hybrid"] = True
+        p["spec"]["minutes_per_model"] = int(e.get("hybrid_minutes") or _hybrid.settings(cfg)["minutes"])
+        prev = out / "models" / f"{e['id']}__{model}.glb"
+        if prev.exists():                                    # never a half-made model from the try that ran out of memory
+            os.replace(prev, prev.with_name(prev.stem + f"__before_hybrid_{datetime.now():%m%d%H%M%S}.glb"))
     if beat:
-        beat.set(step="picture and model")
+        beat.set(step="picture and model (hybrid lane: CPU/GPU)" if hybrid else "picture and model")
     rows = bodies.run(cfg, p["spec"], out, url=art_url, local_out=local_out, lock_holder=f"world list {gid}: {e['id']}",
                       use_lock=use_lock)
     row = rows[0] if rows else {}
     raw = out / "models" / f"{e['id']}__{model}.glb"
+    grec = _read(out / "pictures" / f"{e['id']}.gate.json", {})
+    if p["spec"].get("gate") and grec.get("held") and not raw.exists():
+        return {"state": "held", "held_by": "picture gate", "why": ["Picture judge: " + w.replace("Picture judge — ", "")
+                                                                   for w in grec.get("why") or ["the picture missed"]],
+                "picture": _rel(cfg, out / "pictures" / f"{e['id']}.png"),
+                "gate": {"tries": [{"try": t["try"], "seed": t["seed"], "ok": t["ok"], "lines": t["lines"],
+                                    "picture": _rel(cfg, out / "pictures" / t["picture"])} for t in grec.get("tries") or []],
+                         "side_by_side": _rel(cfg, out / "pictures" / grec["side_by_side"]) if grec.get("side_by_side") else None},
+                "notes": p["notes"], "words_used": p["words"], "engine": model}
     if not row.get("ok") or not raw.exists():
         return {"state": "failed", "error": "no 3D model was made: " + str(row.get("error") or "see run.log")[:600], "notes": p["notes"]}
     return _check_and_place(cfg, gid, e, out, raw, out / "pictures" / f"{e['id']}.png", env, blender_python,
@@ -944,7 +1049,7 @@ def _put_right(cfg, e: dict, out: Path, raw: Path, pic: Path | None, res: dict, 
                 extra["colour_picture"] = _rel(cfg, out / "colour.png")
             how = ("one brightness curve, every colour's hue kept (one curve a colour turned its whites into a colour)"
                    if fr.get("mode") == "luma" else "one tone curve per colour")
-            if co.get("auto_fix") and fr.get("ok"):
+            if (co.get("auto_fix") or (e.get("match_colours") and e["kind"] != "body")) and fr.get("ok"):
                 # BUILD 73 part 3 (William, 2026-11-17 11:50: "Bodies by itself"): a body whose match succeeds is made
                 cur = dst
                 extra.update(colour_lut=np.asarray(fr["lut"]).tolist(), colour_mode=fr.get("mode") or "rgb", colour_matched=True)
@@ -1086,8 +1191,8 @@ def is_animal(e: dict) -> bool:
 
 
 ANIMAL_TIER = "large_prop"            # an animal is checked as a thing is: level, loose pieces, glass, thin parts, its colours
-ANIMAL_NOTE = ("An animal: no skeleton yet and no motions — never a person's (the animal route of BUILD 84 part 3 is not built "
-               "yet); it stands as it was made, checked and placed (moves: none yet).")
+ANIMAL_NOTE = ("An animal: no skeleton yet and no motions — never a person's; it stands as it was made, checked and placed "
+               "(moves: none yet). BUILD 102 gives an animal of a kind the pack has its skeleton and motions.")
 
 
 def _animal_after_body(cfg, gid, e, out, raw: Path, pic: Path, p: dict, st0: dict, env=None, blender_python=None) -> dict:
@@ -1143,15 +1248,41 @@ def _animal_after_body(cfg, gid, e, out, raw: Path, pic: Path, p: dict, st0: dic
     if not res["ok"]:
         return {"state": "held", "why": [r["line"] for r in res["results"] if not r["ok"]], **base}
     final = place_final(cfg, {**e, "kind": "prop"}, cur, out, env=env, blender_python=blender_python)
-    log.info("  %s", ANIMAL_NOTE)
-    return {"state": "made", **base, **final, "moves": "none yet", "rig": "none", "motion_note": ANIMAL_NOTE,
+    made = {"state": "made", **base, **final, "moves": "none yet", "rig": "none", "motion_note": ANIMAL_NOTE,
             "checks": base["checks"] + [ANIMAL_NOTE]}
+    # BUILD 102: an animal of a kind the pack has goes on to its skeleton and motions (Blender, the processor only)
+    if (cfg or {}).get("threed", {}).get("animal_motions", True) is not False:
+        try:
+            from . import animal_route
+            from .env import from_cfg
+            r = animal_route.fit_one(env or from_cfg(cfg), cfg, root_of(cfg), e, root_of(cfg) / final["model"], out / "moves",
+                                     python=blender_python, title=e.get("name") or e["id"])
+        except Exception as ex:  # noqa: BLE001 — the still figure stands; said plainly
+            r = {"ok": False, "why": [f"the animal route failed: {ex}"]}
+        if r.get("ok"):
+            note = f"Moves: on the {r['source']}'s skeleton (the animal pack), every motion measured" + \
+                   (f"; left out: {', '.join(r['left_out'])}" if r.get("left_out") else "") + "."
+            log.info("  %s", note)
+            made.update(model_still=final["model"], model=_rel(cfg, r["moves"]), sheet=_rel(cfg, r["sheet"]),
+                        motion_strip=_rel(cfg, r["strip"]), moves="made", rig=f"pack:{r['source']}",
+                        motions_left_out=r.get("left_out"), checks=base["checks"] + [note])
+            made.pop("motion_note", None)
+            return made
+        made["motion_hold"] = {"why": r.get("why"), "at": _now(), "by": "the world queue",
+                               "strip": _rel(cfg, r["strip"]) if r.get("strip") else None}
+        log.info("  motions held: %s", "; ".join(str(x) for x in (r.get("why") or [])))
+    log.info("  %s", ANIMAL_NOTE)
+    return made
 
 
 def _make_body(cfg, gid, e, out, art_url=None, use_lock=True, beat=None, local_out=None, env=None, blender_python=None, **_):
     from . import line
     p = _paint_spec(cfg, gid, e, "trellis2")
     spec = p["spec"]
+    if _.get("hybrid"):                                      # BUILD 99: the hybrid lane's decoders for a body as well
+        from . import hybrid as _hybrid
+        spec["hybrid"] = True
+        spec["minutes_per_model"] = int(e.get("hybrid_minutes") or _hybrid.settings(cfg)["minutes"])
     obj = spec["objects"][0]
     obj["kind"] = e.get("rig_kind") or "people"
     if e.get("skip_motions"):
@@ -1322,13 +1453,32 @@ def _make_tree(cfg, gid, e, out, env=None, blender_python=None, beat=None, **_):
         return {"state": "failed", "error": f"there is no species sheet called {sp!r}"}
     if beat:
         beat.set(step="growing the tree")
+    # BUILD 99: one model a season the place needs (the entry's "seasons"; the first is the model the game places)
+    wanted = [str(x) for x in (e.get("seasons") or [])] or ([str(e["season"])] if e.get("season") else []) or \
+        [x for x in trees.default_seasons(games_dir(cfg) / gid) if x in trees.seasons(sheet)]
+    first = wanted[0] if wanted else None
     r = trees.grow(env, out / "tree", sheet, int(e.get("seed") or 11), bare=bool(e.get("bare")), name=sheet.get("name"),
-                   python=blender_python)
+                   python=blender_python, season=first, game_dir=games_dir(cfg) / gid)
     if not r["ok"]:
         return {"state": "failed", "error": r["error"][:600]}
     final = place_final(cfg, e, Path(r["glb"]), out)
-    return {"state": "made", **final, "checks": ["Grown by rule from a species sheet: the image-to-3D checks don't apply."],
-            "engine": "forge_tree"}
+    others = {}
+    for season in wanted[1:]:
+        r2 = trees.grow(env, out / "tree", sheet, int(e.get("seed") or 11), bare=bool(e.get("bare")), name=sheet.get("name"),
+                        python=blender_python, season=season, game_dir=games_dir(cfg) / gid)
+        if r2["ok"]:
+            e2 = {**e, "id": f"{e['id']}__{season}"}
+            others[season] = place_final(cfg, e2, Path(r2["glb"]), out)["model"]
+        else:
+            log.warning("  %s: the %s tree was not grown (%s)", e["id"], season, r2["error"][:200])
+    res = {"state": "made", **final, "checks": ["Grown by rule from a species sheet: the image-to-3D checks don't apply."],
+           "engine": "forge_tree", **({"season": first} if first else {}), **({"seasons": others} if others else {})}
+    if trees.gate_on(games_dir(cfg) / gid) and not trees.looked_at(sheet):    # BUILD 99 part 1.5: the gate that was skipped
+        return {**res, "state": "held", "held_by": "species sheet", "species": sheet.get("name"),
+                "why": [f"Not looked at yet: the species sheet {sheet.get('name')!r} has not been held beside its reference. "
+                        f"Make the sheet (python -m forge.threed.trees sheet {sheet.get('name')}) and, once it reads as its "
+                        f"species, mark it in 3D -> Trees: every tree held for it then goes on to Review & approve."]}
+    return res
 
 
 def _add_glow(cfg, e: dict, res: dict) -> dict:
@@ -1497,6 +1647,86 @@ def _adopt(cfg, gid, e, out, env=None, blender_python=None, beat=None, **_):
                             extra={"adopted": True, "engine": e.get("model") or ("pixal3d" if "pixal3d" in raw.name else "trellis2")})
 
 
+def _from_shelf(cfg, gid, e, out, env=None, blender_python=None, beat=None, **_):
+    """BUILD 103: a model from the Libraries shelf, picked by a person or an assistant who looked at it, instead of a
+    picture and picture-to-3D on the card. The shelf copy is only read: it is packed into one .glb in the thing's own
+    folder, kept at the shelf's own scale when that is within 5% of the entry's size (else scaled, and the card says by
+    how much), checked for what a modelled thing can get wrong (level, size, blank glass) and stood on the floor."""
+    from . import meshio, shelf_match
+    key = e["from_shelf"]
+    a = shelf_match.asset_of(cfg, key)
+    if not a or not Path(a["model_file"]).exists():
+        return {"state": "failed", "error": f"the shelf model {key} is not on the shelf (library/{key})"}
+    from .. import library
+    ok, why = library.licence_ok(str(a.get("licence") or ""))
+    if not ok:
+        return {"state": "failed", "error": f"the shelf model {key}: {why}"}
+    if beat:
+        beat.set(step=f"taking {key} from the shelf")
+    raw = out / f"{e['id']}__shelf.glb"
+    packed = shelf_match.pack(Path(a["model_file"]), raw)
+    lo, hi = Glb.load(raw).bounds()
+    mode = e.get("shelf_scale")
+    if mode == "own" or not e.get("real_size_m"):
+        k, by = 1.0, None
+    else:
+        k, by = shelf_match.shelf_size(lo, hi, e["real_size_m"], by="longest" if mode == "longest" else None)
+    kept = by is None or abs(k - 1.0) <= shelf_match.KEEP_OWN_SCALE
+    own_h = float(hi[1] - lo[1])
+    size_note = ("kept at the shelf's own scale (real size" + (f", within {abs(k - 1) * 100:.0f}% of the list's" if by else "")
+                 + ")") if kept else f"scaled ×{k:.2f} from the shelf's own size to the list's {by} ({e['real_size_m']})"
+    pic = out / "shelf_picture.png"
+    try:
+        from PIL import Image
+        a1, a2 = shelf_match.render(raw, 0, 8, 512), shelf_match.render(raw, 35, 22, 512)
+        both = Image.new("RGB", (1024, 512), (236, 236, 232))
+        both.paste(a1, (0, 0))
+        both.paste(a2, (512, 0))
+        both.save(pic)
+    except Exception as ex:  # noqa: BLE001 — a picture that won't draw does not stop the model
+        log.warning("  the shelf model's picture was not drawn: %s", ex)
+        pic = None
+    size = {} if kept else {"height": round(own_h * k, 5)}
+    line = shelf_match.card_line(cfg, key)
+    log.info("  %s — %s image(s) packed; %s", line, packed.get("images"), size_note)
+    # The checks a made thing gets, read for a modelled thing: it must sit level, be its size and have no blank-mirror
+    # glass. "Loose pieces" finds what picture-to-3D leaves floating; a modelled thing is BUILT of separate parts (a stool's
+    # legs, seat and rings), so here it is said, never held, and nothing is taken off. Nothing is tidied either: there are
+    # no crumbs or split seams to mend, and Blender's re-export would only risk the shelf's own materials.
+    res = checks.run(raw, None, e["kind"], e["tier"], cfg, out_picture=out / "checks.png", only=("level", "loose", "glass"),
+                     hangs=is_hanging(e))
+    for r in res["results"]:
+        if r.get("check") == "loose" and not r.get("ok"):
+            r["ok"], r["reported_only"] = True, True
+            r["line"] = (r["line"].replace(" — held back.", "").split(" (What lies")[0]
+                         + " — a modelled thing is made of separate parts: said, not held; nothing taken off.")
+    res["lines"] = [r["line"] for r in res["results"]]
+    res["ok"] = all(r["ok"] for r in res["results"])
+    final = out / f"{e['id']}.glb"
+    rep = meshio.place(raw, final, size=size or None)
+    lo3, hi3 = Glb.load(final).bounds()
+    # proportions against a list that gives two measures (one measure: nothing to compare); not when the pick itself
+    # says how it is sized ("own", "longest")
+    sz = None if e.get("shelf_scale") in ("own", "longest") else checks.size_check(lo3, hi3, e.get("real_size_m"),
+                                                                                    checks.settings(cfg))
+    if sz:
+        res["results"].append(checks.jsonable(sz))
+        res["lines"].append(sz["line"])
+        res["ok"] = bool(res["ok"] and sz["ok"])
+    _write(out / "checks.json", res)
+    lines = [line, size_note[0].upper() + size_note[1:] + "."] + res["lines"]
+    for ln in lines:
+        log.info("  %s", ln)
+    base = {"model_raw": _rel(cfg, raw), "picture": _rel(cfg, pic) if pic else None, "checks": lines,
+            "check_results": res["results"], "check_picture": _rel(cfg, Path(res["picture"])) if res.get("picture") else None,
+            "adopted": True, "engine": "shelf", "from_shelf": key, "shelf_line": line, "shelf_size_note": size_note,
+            "shelf_scale": 1.0 if kept else round(float(k), 4), "shelf_licence": shelf_match.licence_line(cfg, key),
+            "shelf_picture": _rel(cfg, pic) if pic else None}
+    if not res["ok"]:
+        return {"state": "held", "why": [r["line"] for r in res["results"] if not r["ok"]], **base}
+    return {"state": "made", **base, "model": _rel(cfg, final), "size_m": rep["size_m"], "tidy": None, "straightened": False}
+
+
 def _adopt_release(cfg, gid, e, out, raw0: Path, raw: Path, pic: Path | None, res: dict, fixed: dict):
     """BUILD 78: an adopted body that a person (or Fable, for him) released with Match and release is honoured as a body
     the queue made is (_make_body): its colours are matched to its picture — the same curve the release was judged on,
@@ -1547,16 +1777,22 @@ def _item_report(out: Path, e: dict, st: dict) -> None:
 def licence_keys(st: dict) -> list[str]:
     keys = []
     eng = st.get("engine")
+    if st.get("from_shelf"):                    # BUILD 103: the shelf model's own licence, then what tidied it
+        keys.append(f"shelf:{st['from_shelf']}")
     if eng in ("trellis2", "pixal3d"):
         keys += ([] if st.get("adopted") and not st.get("picture") else ["flux2_klein_4b"]) + [eng, "comfy_template"]
     if st.get("fbx"):
         keys += [st.get("rigger") or "mia", "comfyui_unirig"]
-    if st.get("sheet"):
+    if st.get("sheet") and str(st.get("rig") or "").startswith("pack:"):
+        keys += ["quaternius_animals", "blender"]          # BUILD 102: an animal's skeleton and motions come from the pack
+    elif st.get("sheet"):
         keys += ["quaternius_ual", "blender"]
     if st.get("tidy"):
         keys += ["blender"]
     if eng == "forge_tree":
         keys += ["forge_tree", "blender"]
+    if eng == "forge_rulekit":                    # BUILD 131 Part 2: a flat, lettered or glass thing built by rule
+        keys += ["forge_rulekit"] + (["flux2_klein_4b", "comfy_template"] if st.get("picture") else [])
     if eng == "panel":
         keys += list(st.get("posts_keys") or []) + ([st["texture_licence"]] if st.get("texture_licence") else [])
     return list(dict.fromkeys(keys))
@@ -1580,6 +1816,8 @@ def to_review(cfg: dict | None, gid: str, e: dict, st: dict) -> str:
             steps["skeleton"] = {"state": "done", "fbx": st["fbx"], "rigger": st.get("rigger")}
         if st.get("motion_note"):
             steps["motions"] = {"state": "skipped", "note": st["motion_note"]}
+            if is_animal(e) and st.get("moves") == "none yet" and st.get("model"):
+                steps["motions"]["still"] = st["model"]          # BUILD 102 part 0: delivered as a still figure
         else:
             steps["motions"] = {"state": "done", "moves": st.get("model"), "sheet": st.get("sheet")}
     else:
@@ -1590,8 +1828,10 @@ def to_review(cfg: dict | None, gid: str, e: dict, st: dict) -> str:
          "tier": e["tier"], "real_size_m": e["real_size_m"], "height_m": e["real_size_m"].get("height"),
          "created": _now(), "t_ns": time.time_ns(), "by": "the world queue", "steps": steps,
          "licence_keys": licence_keys(st), "checks": st.get("checks"), "check_picture": st.get("check_picture"),
+         **({"from_shelf": {"key": st["from_shelf"], "line": st.get("shelf_line"), "licence": st.get("shelf_licence"),
+                            "size": st.get("shelf_size_note"), "picture": st.get("shelf_picture")}} if st.get("from_shelf") else {}),
          "review": {"state": "waiting", "by": "the world queue", "at": _now(),
-                    "note": "made from the world list; every check passed" + (" (straightened by a person)" if st.get("straightened") else "")
+                    "note": (st.get("shelf_line") + " " if st.get("from_shelf") else "made from the world list; ") + "every check passed" + (" (straightened by a person)" if st.get("straightened") else "")
                             + (" (let through by a person)" if st.get("let_through") else "")
                             + (f" (released as made by {(st.get('colour_released') or {}).get('by')})" if st.get("as_made") else
                                f" (colours matched and released by {(st.get('colour_released') or {}).get('by')})"
@@ -1620,6 +1860,8 @@ def run(cfg: dict | None, gid: str, once: bool = False, until_empty: bool = Fals
     blender_python = blender_python_of(cfg, blender_python)
     tally = {"made": 0, "held": 0, "failed": 0, "stopped_by": None}
     told_wait, told_idle = "", False
+    normal_since = 0                                          # BUILD 99: normal things made since the hybrid lane's last turn
+    hybrid_ready = {"at": 0.0, "ok": False}
     _clear_stop(cfg, gid)
     try:
         with _Beat(cfg, gid) as beat:
@@ -1627,7 +1869,9 @@ def run(cfg: dict | None, gid: str, once: bool = False, until_empty: bool = Fals
             while True:
                 if _stop_asked(cfg, gid):
                     tally["stopped_by"] = "asked"
-                    log.info("stopped, as asked (STOP)")
+                    from . import stops
+                    beat.how = stops.asked_how(world_dir(cfg, gid))
+                    log.info("stopped, as asked (STOP): %s", beat.how)
                     _clear_stop(cfg, gid)
                     break
                 items, problems = merged(cfg, gid)
@@ -1636,6 +1880,9 @@ def run(cfg: dict | None, gid: str, once: bool = False, until_empty: bool = Fals
                         log.warning("the list: %s", p)
                         run._said = getattr(run, "_said", set()) | {p}
                 e = next_item(items)
+                hy = _hybrid_turn(cfg, items, e, normal_since, hybrid_ready, art_url)
+                if hy is not None:
+                    e = hy
                 if e is None:
                     if once or until_empty:
                         tally["stopped_by"] = "nothing left"
@@ -1662,6 +1909,11 @@ def run(cfg: dict | None, gid: str, once: bool = False, until_empty: bool = Fals
                         continue
                 told_wait = ""
                 beat.set(step="making", item=e["id"], waiting="")
+                if hy is not None and e["state"] != "making":
+                    _start_hybrid(cfg, gid, e)
+                    normal_since = 0
+                elif not (e.get("st") or {}).get("hybrid"):
+                    normal_since += 1
                 st = make(cfg, gid, e, art_url=art_url, env=env, blender_python=blender_python, use_lock=use_lock, beat=beat,
                           local_out=local_out)
                 tally[st["state"] if st["state"] in tally else "failed"] += 1
@@ -1672,6 +1924,10 @@ def run(cfg: dict | None, gid: str, once: bool = False, until_empty: bool = Fals
     except KeyboardInterrupt:
         tally["stopped_by"] = "ctrl+c"
         log.info("stopped with Ctrl+C — the item in hand is taken up first next time")
+        try:
+            beat.how = "ctrl+c"
+        except NameError:
+            pass
     finally:
         try:
             write_report(cfg, gid)
@@ -1682,11 +1938,44 @@ def run(cfg: dict | None, gid: str, once: bool = False, until_empty: bool = Fals
     return tally
 
 
+def _hybrid_turn(cfg, items, normal_next, normal_since: int, ready: dict, art_url=None):
+    """BUILD 99: the hybrid lane's thing, when it is its turn (the normal list empty, or after `every` normal things) and
+    ComfyUI has the hybrid decoders (asked at most every ten minutes). None otherwise."""
+    from . import hybrid
+    if not hybrid.waiting(items):
+        return None
+    if time.time() - ready["at"] > 600:
+        ready["at"] = time.time()
+        try:
+            from . import comfyapi
+            url = art_url or ((cfg or {}).get("comfy") or {}).get("url") or "http://127.0.0.1:8188"
+            ready["ok"] = hybrid.nodes_ready(comfyapi.object_info(url, timeout=60))
+        except Exception:  # noqa: BLE001 — ComfyUI busy or down: asked again later
+            ready["ok"] = False
+        if not ready["ok"]:
+            try:
+                put = hybrid.install_node(cfg)
+            except Exception as ex:  # noqa: BLE001
+                put = {"why": f"could not be put in place ({ex})"}
+            log.info("hybrid lane: %d waiting; ComfyUI does not have the hybrid decoders yet (they load at its next start; "
+                     "the file: %s)", len(hybrid.waiting(items)), put.get("why"))
+    return hybrid.pick(items, normal_since, cfg, normal_next, ready["ok"])
+
+
+def _start_hybrid(cfg, gid, e: dict) -> None:
+    st = read_state(cfg, gid, e["id"])
+    st.update(state="wanted", hybrid=True)
+    st.setdefault("history", []).append({"at": _now(), "state": "hybrid lane", "by": "the queue"})
+    write_state(cfg, gid, e["id"], st)
+    e["st"] = st
+    log.info("hybrid lane: %s is made now (CPU/GPU, full resolution)", e["id"])
+
+
 # ------------------------------------------------------------------------------------------------ what a person sees
 def route_of(e: dict) -> str:
     """How long a thing takes depends on how it is made: adopting a model made earlier or damaging an intact one takes
     seconds ('quick'); everything else by its kind."""
-    return "quick" if (e.get("adopt") or e.get("wreck_of")) else e["kind"]
+    return "quick" if (e.get("adopt") or e.get("wreck_of") or e.get("from_shelf")) else e["kind"]
 
 
 def speeds(cfg: dict | None, gid: str, items: list[dict] | None = None) -> dict:
@@ -2007,7 +2296,11 @@ def let_through(cfg: dict | None, gid: str, eid: str, who: str, env=None, blende
         raise WorldError(f"{eid} is not held back")
     out = item_dir(cfg, gid, eid)
     blender_python = blender_python_of(cfg, blender_python)
-    if e["kind"] == "body":
+    if is_animal(e) and st.get("model_raw"):
+        # BUILD 102 part 0: a held animal let through stands as a still figure, sized and placed as when it is made
+        final = place_final(cfg, {**e, "kind": "prop"}, root_of(cfg) / st["model_raw"], out, env=env, blender_python=blender_python)
+        final.update(moves="none yet", rig="none", motion_note=ANIMAL_NOTE)
+    elif e["kind"] == "body":
         if not st.get("model") or not (root_of(cfg) / st["model"]).exists():
             raise WorldError("a held body has no skeleton or motions yet — make it again, or take it to Skeleton & motions")
         final = {}
@@ -2083,7 +2376,10 @@ def straighten(cfg: dict | None, gid: str, eid: str, who: str, env=None, blender
     level_glb = out / f"{eid}__level.glb"
     meshio.place(raw, level_glb, size=None, rotation=lvl["straighten"], centre=False, floor=False)
     pic = root_of(cfg) / st["picture"] if st.get("picture") else None
-    res = checks.run(level_glb, pic, e["kind"], e["tier"], cfg, out_picture=out / "checks.png", hangs=is_hanging(e))
+    if is_animal(e):                     # BUILD 102 part 0: an animal is checked as a thing is, as when it was made
+        res = checks.run(level_glb, pic, "prop", ANIMAL_TIER, cfg, out_picture=out / "checks.png")
+    else:
+        res = checks.run(level_glb, pic, e["kind"], e["tier"], cfg, out_picture=out / "checks.png", hangs=is_hanging(e))
     _write(out / "checks.json", res)
     st.update(checks=res["lines"], check_results=res["results"], model_raw=_rel(cfg, level_glb),
               check_picture=_rel(cfg, Path(res["picture"])) if res.get("picture") else None)
@@ -2093,7 +2389,11 @@ def straighten(cfg: dict | None, gid: str, eid: str, who: str, env=None, blender
         write_state(cfg, gid, eid, st)
         _item_report(out, e, st)
         return {"ok": False, "message": f"Straightened ({lvl.get('tilt_deg')}°), but something else still holds it back: " + " ".join(st["why"])}
-    final = place_final(cfg, e, level_glb, out, env=env, blender_python=blender_python)
+    if is_animal(e):
+        final = place_final(cfg, {**e, "kind": "prop"}, level_glb, out, env=env, blender_python=blender_python)
+        final.update(moves="none yet", rig="none", motion_note=ANIMAL_NOTE)
+    else:
+        final = place_final(cfg, e, level_glb, out, env=env, blender_python=blender_python)
     st.update(final, state="made", straightened=True, why=[])
     st["try"] = to_review(cfg, gid, e, st)
     write_state(cfg, gid, eid, st)
@@ -2642,3 +2942,44 @@ def supersede(cfg: dict | None, gid: str, eid: str, by: str, who: str) -> dict:
     st.setdefault("history", []).append({"at": _now(), "state": f"superseded by {by}", "by": who})
     write_state(cfg, gid, eid, st)
     return {"ok": True, "message": f"{eid} is superseded by {by}; it no longer counts as held."}
+
+
+
+# ------------------------------------------------------------------------------------------------ BUILD 99: the trees' gate
+def sheet_looked_at(cfg: dict | None, gid: str, species: str, who: str) -> dict:
+    """Mark a species sheet as looked at (Claude Fable or William) and send on every tree the queue held for it: each goes
+    to Art -> Review & approve as a made thing (approving it is a separate step, as always)."""
+    from . import trees
+    trees.mark_looked_at(games_dir(cfg) / gid, species, who)
+    sent = []
+    for e in merged(cfg, gid)[0]:
+        st = e["st"]
+        if e["kind"] == "tree" and st.get("state") == "held" and st.get("held_by") == "species sheet" and \
+                (st.get("species") == species or e.get("species") == species):
+            st.update(state="made", held_by=None, why=[])
+            st.setdefault("history", []).append({"at": _now(), "state": "species sheet looked at", "by": who})
+            st["try"] = to_review(cfg, gid, e, st)
+            write_state(cfg, gid, e["id"], st)
+            sent.append(e["id"])
+    return {"ok": True, "species": species, "sent_on": sent,
+            "message": f"{species} marked as looked at by {who}; {len(sent)} tree(s) sent on to Review & approve."}
+
+
+
+def to_hybrid(cfg: dict | None, gid: str, ids: list[str], who: str = "") -> dict:
+    """BUILD 99: things whose making ran out of memory on the card alone go to the hybrid lane (CPU/GPU, full resolution),
+    keeping their picture. Anything else is left as it was, and said."""
+    from . import hybrid
+    moved, left = [], []
+    for eid in [slug(i) for i in ids]:
+        st = read_state(cfg, gid, eid)
+        if st.get("state") not in ("failed", "held") or not hybrid.is_oom(st.get("error")):
+            left.append({"id": eid, "why": f"not an out-of-memory failure ({st.get('state') or 'wanted'})"})
+            continue
+        res = hybrid.after_failure(st, {"state": "failed", "error": st.get("error")}, hybrid_run=False)
+        st.update({k: v for k, v in res.items() if k != "error"})
+        st.setdefault("history", []).append({"at": _now(), "state": "hybrid lane", "by": who or "the forge"})
+        write_state(cfg, gid, eid, st)
+        moved.append(eid)
+    return {"ok": not left, "moved": moved, "left": left,
+            "message": f"{len(moved)} moved to the hybrid lane" + (f"; {len(left)} left as they were" if left else "") + "."}

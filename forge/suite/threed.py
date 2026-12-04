@@ -439,9 +439,35 @@ def send_review(cfg: dict, gid: str, tid: str, who: str | None, note: str = "") 
     return {"ok": True, "message": "It's in Art → Review & approve, under 3D models."}
 
 
-def _deliver_files(t: dict) -> list[str]:
+STILL_NOTE = "a still figure: no skeleton yet"
+
+
+def is_still_animal(t: dict) -> bool:
+    """BUILD 102 part 0: an animal made before it could be given a skeleton - its motions step skipped for that reason
+    (or marked still). It is delivered as its one model file, said plainly on its card."""
+    m = (t.get("steps") or {}).get("motions") or {}
+    return t.get("kind") == "body" and m.get("state") == "skipped" and \
+        (bool(m.get("still")) or "animal" in str(m.get("note") or "").lower())
+
+
+def _still_model(t: dict, cfg: dict | None = None, gid: str | None = None) -> str | None:
+    m = (t.get("steps") or {}).get("motions") or {}
+    if m.get("still"):
+        return m["still"]
+    if cfg is not None and gid and t.get("world_id"):          # a try made before part 0: the world queue's own record
+        from ..threed import world
+        st = world.read_state(cfg, gid, world.slug(t["world_id"]))
+        if st.get("moves") == "none yet" and st.get("model"):
+            return st["model"]
+    return None
+
+
+def _deliver_files(t: dict, cfg: dict | None = None, gid: str | None = None) -> list[str]:
     st = t.get("steps", {})
     if t.get("kind") == "body":
+        if is_still_animal(t):
+            still = _still_model(t, cfg, gid)
+            return [still] if still else []
         m = st.get("motions") or {}
         return [x for x in (m.get("moves"), m.get("sheet")) if x]
     b = st.get("body") or {}
@@ -475,9 +501,11 @@ def review_list(cfg: dict, gid: str) -> dict:
         t = refresh(cfg, gid, t)
         ok, lines = _licence_check(cfg, t)
         item = {"id": t["id"], "who": t["who"], "who_name": t.get("who_name"), "kind": t["kind"], "look": t.get("look"),
-                "review": r, "urls": t["urls"], "licences": lines, "commercial_ok": ok, "files": _deliver_files(t),
+                "review": r, "urls": t["urls"], "licences": lines, "commercial_ok": ok, "files": _deliver_files(t, cfg, gid),
+                "still": STILL_NOTE if is_still_animal(t) else None,
                 "dest": dest_of(t), "from": t.get("from"), "checks": t.get("checks") or [],
-                "check_picture": file_url(t.get("check_picture")), "world_kind": t.get("world_kind")}
+                "check_picture": file_url(t.get("check_picture")), "world_kind": t.get("world_kind"),
+                "from_shelf": t.get("from_shelf")}
         (waiting if r.get("state") == "waiting" else decided).append(item)
     return {"waiting": waiting, "decided": decided[:30], "approved": _read(tdir(cfg, gid) / "approved.json", {})}
 
@@ -517,7 +545,7 @@ def decide(cfg: dict, gid: str, tid: str, verdict: str, who: str | None, note: s
         raise ThreeDRefused("approve or reject")
     who = _approver(cfg, gid, who, "approving a model" if verdict == "approve" else "turning a model down")
     t = refresh(cfg, gid, load_try(cfg, gid, tid))
-    files = _deliver_files(t)
+    files = _deliver_files(t, cfg, gid)
     if verdict == "approve":
         ok, lines = _licence_check(cfg, t)
         if not ok:
@@ -526,7 +554,7 @@ def decide(cfg: dict, gid: str, tid: str, verdict: str, who: str | None, note: s
             motions.refuse_test_dances([cfgmod.ROOT / f for f in files])
         except ValueError as e:
             raise ThreeDRefused(str(e))
-        if not files:   # Fable 2026-11-20: was a blank "files are not all there" — a body with no motions yet has none to deliver
+        if not files:   # 2026-11-20: was a blank "files are not all there" — a body with no motions yet has none to deliver
             raise ThreeDRefused("nothing to deliver yet — " + ("a body waits for its skeleton and motions; it comes back here when they are made"
                                 if t.get("kind") == "body" else "it has no finished model file"))
         missing = [f for f in files if not (cfgmod.ROOT / f).exists()]
@@ -550,7 +578,7 @@ def deliver(cfg: dict, gid: str, who: str | None, dry: bool = True, only: list |
     """Copy every approved model (and its motion sheet and provenance) into the game; keep what it replaces in
     out/_replaced/; record each in delivered.json (the same ledger as pictures) and the journal.
 
-    Fable 2026-11-20 (William 15:45-15:51: "deliver them using the same connector" ... "yes please"): delivering is the
+    2026-11-20 (the person: "deliver them using the same connector"): delivering is the
     person's — or an assistant's for the person while "<assistant> may approve for me" is on (BUILD 78), signed
     "<assistant>, for <person>". `only` limits it to these (a key "prop/x", a bare id "x", or a try id); `limit` to the first
     N, so the connector can deliver in batches that finish inside one call. approved.json is read again before it is
@@ -597,7 +625,9 @@ def deliver(cfg: dict, gid: str, who: str | None, dry: bool = True, only: list |
         (prov_dir / (a["dest"].replace("project/assets/", "").replace("/", "__").rsplit(".", 1)[0] + ".json")).write_text(
             json.dumps({"asset": a["dest"], "approved": a["at"], "approved_by": a["by"], "try": a["try"], "files": a["files"],
                         "licences": a["licences"], "commercial_ok": True, "look": t.get("look"),
-                        "made_by": "RPG_Forge 3D workshop (AI-generated with the tools listed; see licences)"},
+                        "made_by": (f"taken from the Libraries shelf, not made: {(t.get('from_shelf') or {}).get('line')}"
+                                    if t.get("from_shelf") else
+                                    "RPG_Forge 3D workshop (AI-generated with the tools listed; see licences)")},
                        indent=1, ensure_ascii=False), encoding="utf-8")
         import hashlib
         digest = hashlib.sha256(dest.read_bytes()).hexdigest()
@@ -663,6 +693,18 @@ def save_species(cfg: dict, gid: str, sheet: dict, who: str | None) -> dict:
                "by": who, "at": datetime.now().isoformat(timespec="seconds")})
     _sign(cfg, gid, who, "setting", f"3d:species:{name}", note="saved a tree species sheet")
     return {"ok": True, "message": f"Saved as {name}.", "file": rel(cfg, p)}
+
+
+def tree_looked_at(cfg: dict, gid: str, species: str, who: str | None) -> dict:
+    """BUILD 99: mark a species sheet as looked at beside its reference — the person, or an assistant the person lets approve
+    for them (Settings → Approvals), signed "<assistant>, for <person>". Every tree the world queue held for it goes on to
+    Review & approve (world.sheet_looked_at)."""
+    _need(who, "marking a species as looked at")
+    who = _approver(cfg, gid, who, "marking a species as looked at")
+    from ..threed import world
+    r = world.sheet_looked_at(cfg, gid, slug(species), str(who))
+    _sign(cfg, gid, who, "setting", f"3d:species:{slug(species)}", note=f"looked at beside its reference ({len(r['sent_on'])} sent on)")
+    return {"ok": True, "message": r["message"], "sent_on": r["sent_on"]}
 
 
 def tree_jobs(cfg: dict, gid: str, limit: int = 12) -> list[dict]:

@@ -60,8 +60,57 @@ def tool_cfg(cfg: dict | None = None) -> dict:
     return {**(((cfg or {}).get("tools") or {}).get("filter_forge") or {}), **fresh}
 
 
-def exe_path(cfg: dict | None = None) -> Path | None:
+def _registry_paths() -> list[str]:
+    """forge/tools/registry.json -> filter_forge -> paths (BUILD 116: Filter Forge 15 first, then 9)."""
+    try:
+        from .. import toolsreg
+        for t in toolsreg.load():
+            if t.get("id") == "filter_forge":
+                return [os.path.expandvars(str(x)) for x in (t.get("paths") or [])]
+    except Exception:  # noqa: BLE001 - a broken registry must not stop a render; forge.json still names one
+        pass
+    return []
+
+
+def candidate_exes(cfg: dict | None = None) -> list[Path]:
+    """Every Filter Forge renderer the forge knows of: forge.json tools.filter_forge.exe, then the registry's paths."""
+    out, seen = [], set()
     raw = tool_cfg(cfg).get("exe")
+    for p in ([raw] if raw else []) + _registry_paths():
+        k = str(p).lower()
+        if p and k not in seen:
+            seen.add(k)
+            out.append(Path(p))
+    return out
+
+
+def version_number(exe: Path) -> tuple:
+    """(15, 1, ...) from the program's own version resource; else the number in its folder's name (Filter Forge 15)."""
+    info = version_info(exe) if exe.exists() else {}
+    for k in ("ProductVersion", "FileVersion"):
+        nums = re.findall(r"\d+", str(info.get(k) or ""))
+        if nums:
+            return tuple(int(n) for n in nums[:4])
+    for part in reversed(exe.parts):
+        m = re.search(r"Filter Forge\s*(\d+)", part, re.I)
+        if m:
+            return (int(m.group(1)),)
+    return (0,)
+
+
+def exe_path(cfg: dict | None = None) -> Path | None:
+    """The renderer a job uses: the NEWEST installed one among forge.json's exe and the registry's paths (BUILD 116 —
+    a machine with only Filter Forge 9 still works; a newer version is taken as soon as it is installed). forge.json
+    tools.filter_forge.pin: true keeps forge.json's exe whatever else is installed. Nothing installed: forge.json's
+    exe (so the doctor can say it is missing), else None ("not set up")."""
+    tc = tool_cfg(cfg)
+    raw = tc.get("exe")
+    if raw and tc.get("pin"):
+        return Path(raw)
+    cands = candidate_exes(cfg)
+    there = [p for p in cands if p.exists()]
+    if there:
+        return max(there, key=lambda p: (version_number(p), -there.index(p)))
     return Path(raw) if raw else None
 
 
@@ -113,6 +162,54 @@ def tool_key(info: dict) -> str:
     return f"{name} {ver}".strip()
 
 
+def major_of(key: str) -> str:
+    m = re.search(r"(\d+)(?:\.\d+)*\s*$", str(key or ""))
+    return m.group(1) if m else ""
+
+
+def licence_line(ctx, key: str) -> dict:
+    """The licence record of the Filter Forge that rendered (BUILD 116). The exact version first (models/licences.json,
+    by tool key, e.g. "Filter Forge 15.001"); a version not on file is covered by an entry for the same tool whose
+    `covers_major` is its major number ("15": the person's licence covers every 15.x update). Not on file: commercial
+    None, as before — kept out of delivery until a person records it."""
+    from .handoff_jobs import tool_line
+    rec = tool_line(ctx, key)
+    if rec.get("commercial_ok") is not None:
+        return rec
+    root = Path(getattr(ctx, "root", None) or cfgmod.ROOT)
+    try:
+        table = json.loads((root / "models" / "licences.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return rec
+    want = major_of(key)
+    for name, r in table.items():
+        if not isinstance(r, dict) or not want:
+            continue
+        if str(r.get("tool") or "").lower() == TOOL_KEY_FALLBACK.lower() and str(r.get("covers_major") or "") == want:
+            return {"role": "outside_tool", "file": key, "model": name, "license": r.get("license"),
+                    "commercial_ok": r.get("commercial_ok"), "licence_checked": r.get("checked"),
+                    "covered_by": f"{name} (covers every {TOOL_KEY_FALLBACK} {want}.x)"}
+    return rec
+
+
+def licence_words(rec: dict) -> str:
+    """One plain line for a result's provenance: which licence it is under and whether it may be used commercially."""
+    ok = rec.get("commercial_ok")
+    state = "commercial use: yes" if ok is True else ("commercial use: NO" if ok is False else "commercial use: not on file")
+    return f"{rec.get('file')} — {rec.get('license')} — {state}"
+
+
+def provenance_fields(ctx, exe: Path | None, job: dict | None = None) -> tuple[str, dict, dict]:
+    """(tool key, the licence record, the fields every Filter Forge result's prov.json carries): the version that
+    rendered, the program's path, the licence record and its one-line wording. Used by filter_forge, ff_channels and
+    ff_channel_proof so all three say the same."""
+    vinfo = version_info(exe) if exe and exe.exists() else {}
+    key = tool_key(vinfo) if vinfo else str((job or {}).get("_tool_key") or TOOL_KEY_FALLBACK)
+    rec = licence_line(ctx, key)
+    return key, rec, {"filter_forge_version": vinfo.get("FileVersion") or vinfo.get("ProductVersion"),
+                      "filter_forge_exe": str(exe) if exe else None, "licence_line": licence_words(rec)}
+
+
 def doctor_lines(cfg: dict) -> list[str]:
     exe = exe_path(cfg)
     if not exe:
@@ -120,13 +217,18 @@ def doctor_lines(cfg: dict) -> list[str]:
     if not exe.exists():
         return [f"· Filter Forge: not installed — {exe} does not exist (fix tools.filter_forge.exe in forge.json)"]
     info = version_info(exe)
-    lines = [f"✓ Filter Forge {info.get('ProductVersion', '?')} at {exe}"]
+    lines = [f"✓ Filter Forge {info.get('ProductVersion', '?')} at {exe} (the newest installed: every job renders with it)"]
+    for other in candidate_exes(cfg):
+        if other.exists() and str(other).lower() != str(exe).lower():
+            lines.append(f"  also installed, not used: Filter Forge {version_info(other).get('ProductVersion', '?')} at {other}")
     if os.name != "nt":
         lines.append("· Filter Forge renders only on Windows (this is not)")
-    from .. import handoff as ho
     key = tool_key(info)
-    rec = ho.load_tools().get(key)
-    lines.append(f"  licence line for '{key}': " + (f"on file (commercial {'yes' if rec.get('commercial_ok') else 'NO'})" if rec
+
+    class _Root:
+        root = cfgmod.ROOT
+    rec = licence_line(_Root(), key)
+    lines.append(f"  licence line for '{key}': " + (licence_words(rec) if rec.get("commercial_ok") is not None
                                                     else "not on file — handoff_tool_add.bat (approve will ask)"))
     return lines
 
@@ -448,14 +550,38 @@ def collect(rows: list[dict], out: Path) -> tuple[dict[str, Path], list[str]]:
 
 
 # ------------------------------------------------------------------ running
+BUSY_TEXT = "the program is already running"
+BUSY_WAIT_STEP_S = 30
+BUSY_WAIT_MAX_S = 30 * 60
+
+
 def run_renderer(exe: Path, task_file: Path, out: Path, timeout: int) -> tuple[int, str]:
     """Run FFXCmdRenderer in the job's folder (temp files go there via TemporaryFilesLocation). Returns (code, console).
     Only the task file is passed: the renderer printed its usage and did nothing when given `-l <folder\\prefix>`
     (proof run 2026-11-10 01:16), so its own log stays in %TEMP% and the console text is kept as render.log."""
-    p = subprocess.run([str(exe), str(task_file)], cwd=str(out), capture_output=True,
-                       text=True, errors="replace", timeout=int(timeout),
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    return p.returncode, (p.stdout or "") + (("\n" + p.stderr) if p.stderr else "")
+    import logging
+    import time
+    log = logging.getLogger("forge.ffdriver")
+    # Filter Forge allows one copy at a time: when another is open (its own window, or a renderer from another
+    # job) it prints BUSY_TEXT and does nothing. Wait for it rather than failing the job.
+    waited = 0
+    while True:
+        p = subprocess.run([str(exe), str(task_file)], cwd=str(out), capture_output=True,
+                           text=True, errors="replace", timeout=int(timeout),
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        console = (p.stdout or "") + (("\n" + p.stderr) if p.stderr else "")
+        if BUSY_TEXT not in console or waited >= BUSY_WAIT_MAX_S:
+            if BUSY_TEXT in console:
+                log.warning("Filter Forge still busy after %d s; giving up on %s", waited, task_file)
+                console += ("\nFilter Forge was still open elsewhere after waiting %d minutes. Close the Filter Forge "
+                            "window (or any FFXCmdRenderer in Task Manager) and run this again." % (waited // 60))
+            return p.returncode, console
+        if waited == 0:
+            log.warning("Filter Forge is already running elsewhere; waiting for it (%s)", task_file)
+            print("      Filter Forge is open elsewhere - waiting for it to close (close its window if it is open) ...",
+                  flush=True)
+        time.sleep(BUSY_WAIT_STEP_S)
+        waited += BUSY_WAIT_STEP_S
 
 
 def render(job: dict, ctx, out: Path, runner=None) -> dict:
@@ -468,10 +594,12 @@ def render(job: dict, ctx, out: Path, runner=None) -> dict:
     exe = exe_path(cfg)
     if runner is None:
         if not exe:
-            raise FilterForgeError("Filter Forge is not set up: forge.json has no tools.filter_forge.exe "
-                                   "(e.g. \"C:\\\\Program Files\\\\Filter Forge 9\\\\Bin\\\\FFXCmdRenderer-x64.exe\")")
+            raise FilterForgeError("Filter Forge is not set up: forge.json has no tools.filter_forge.exe and none of "
+                                   "forge/tools/registry.json's filter_forge paths exists "
+                                   "(e.g. \"C:\\\\Program Files\\\\Filter Forge 15\\\\Bin\\\\FFXCmdRenderer-x64.exe\")")
         if not exe.exists():
-            raise FilterForgeError(f"Filter Forge is not installed where forge.json says: {exe}")
+            raise FilterForgeError(f"Filter Forge is not installed: {exe} does not exist (forge.json tools.filter_forge.exe, "
+                                   "or the registry's filter_forge paths)")
         if os.name != "nt":
             raise FilterForgeError("Filter Forge renders only on Windows — run this job on the Windows worker")
     root = Path(getattr(ctx, "root", None) or cfgmod.ROOT)
@@ -544,9 +672,8 @@ def render(job: dict, ctx, out: Path, runner=None) -> dict:
                 t2.paste(im, (dx, dy))
         tiles.append(t2.resize((w, h))); labels.append(f"tiled 2×2 · seam x {measured['seam']['x']} y {measured['seam']['y']}")
     save_png(sh.contact_sheet(tiles, labels, cols=min(3, len(tiles)), cell=(384, 384), title=job.get("name")), out / "contact.png")
-    vinfo = version_info(exe) if exe and exe.exists() else {}
-    key = tool_key(vinfo) if vinfo else str(job.get("_tool_key") or TOOL_KEY_FALLBACK)
-    lic = [tool_line(ctx, key)]
+    key, rec, pf = provenance_fields(ctx, exe, job)
+    lic = [rec]
     inputs = [str(_resolve(root, job["input"]))] if job.get("input") else []
     if inputs:
         try:
@@ -556,7 +683,7 @@ def render(job: dict, ctx, out: Path, runner=None) -> dict:
         except ValueError:
             pass
     ok = all(r.get("commercial_ok") is True for r in lic)
-    write_prov(out, job, op="filter_forge", tool=key, filter_forge_version=vinfo.get("FileVersion"),
+    write_prov(out, job, op="filter_forge", tool=key, **pf,
                filter=info["file"], filter_path=info["path"], filter_name=info["name"], filter_library_id=info["library_id"],
                filter_kind=info["kind"], filter_type=info["filter_type"], channels={r["channel"]: r["preset"] for r in rows},
                preset=int(job.get("preset") or 0), seamless=bool(job.get("seamless")), normal_flip_y=bool(job.get("normal_flip_y", True)),
@@ -565,4 +692,5 @@ def render(job: dict, ctx, out: Path, runner=None) -> dict:
                filter_licence_note="the filter is used from its own folder by path and never copied — filters may not be "
                                    "redistributed (Filter Forge EULA); rendered results: commercial use per William")
     return {"outputs": outputs + ["contact.png", "tasks.xml"], "channels": sorted(got), "measured": measured,
-            "notes": notes, "commercial_ok": ok, "tool": key, "exit_code": code}
+            "notes": notes, "commercial_ok": ok, "tool": key, "exit_code": code,
+            "filter_forge_version": pf["filter_forge_version"], "licence_line": pf["licence_line"]}

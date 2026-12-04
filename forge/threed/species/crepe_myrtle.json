@@ -11,7 +11,7 @@
    30
   ],
   "crown_centre_z": 3.8,
-  "crown_radius": 2.0,
+  "crown_radius": 2.6,
   "crown_half_height": 1.3,
   "crown_floor": 2.2,
   "masses": 12,
@@ -32,10 +32,39 @@
   "cards_per_twig": 4,
   "leaf": "oval",
   "bark": [
-   0.62,
-   0.52,
-   0.44
+   0.66,
+   0.56,
+   0.47
+  ],
+  "crown_shape": "vase",
+  "stems": 5,
+  "stem_lean": [
+   8,
+   20
+  ],
+  "bark_peel": 0.25,
+  "peel_colour": [
+   0.5,
+   0.42,
+   0.38
   ]
  },
- "_by": "BUILD 98 Part 7, Claude Opus 2026-11-21 (\u25c6 numbers: Fable or William tune them in the Trees tab; every species is shown on one sheet beside its real reference before it is used)"
+ "_by": "BUILD 98 Part 7, Claude Opus 2026-11-21 (◆ numbers: Fable or William tune them in the Trees tab; every species is shown on one sheet beside its real reference before it is used)",
+ "season": {
+  "summer": {
+   "blossom": "crepe",
+   "blossom_share": 0.55
+  },
+  "autumn": {
+   "sprig_green": [
+    196,
+    70,
+    60
+   ]
+  },
+  "winter": {
+   "bare": true
+  }
+ },
+ "_build99": "BUILD 99 Part 1, Claude Opus 2026-11-23: crown_shape, leaf and seasons (◆ numbers; Fable or William tune them in the Trees tab). Not looked at beside a reference yet: the world queue holds what it grows until it is."
 }

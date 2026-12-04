@@ -13,6 +13,9 @@ permissions kept:
   held on purpose, waiting for its words,  -> left alone, and said so
   which way is up unclear, anything else
   put back three times and still not past  -> not put back again: written to NEEDS_BETTER_WORDS.md for the next Claude
+  failed twice running for the same reason -> not put back again either (BUILD 99: it was so for holds, not for failures —
+                                              a row of shrubs failed three times running at one step, 47 minutes lost)
+  failed: out of memory                    -> the hybrid lane (BUILD 99), never Try again on the card alone
 
     redo.plan(cfg, gid)            what it would do, changing nothing
     redo.do(cfg, gid, who=...)     do it; writes out/3d/world/<game>/REDO_<date>.txt and _redo_counts.json
@@ -73,7 +76,8 @@ def reason_of(st: dict) -> str:
     if why.startswith("Loose pieces") or "Loose pieces" in why:
         return "loose pieces"
     if st.get("state") == "failed":
-        return "failed: " + str(st.get("error") or "")[:60]
+        from . import hybrid
+        return "failed: " + hybrid.kind_of(st.get("error"))
     return (why or "held")[:60]
 
 
@@ -83,7 +87,8 @@ def plan(cfg, gid, counts: dict | None = None) -> dict:
     from . import world
     counts = read_counts(cfg, gid) if counts is None else counts
     items, _ = world.merged(cfg, gid)
-    again, fresh, left, tired, hashes = [], [], [], [], {}
+    from . import hybrid
+    again, fresh, left, tired, hashes, to_hybrid = [], [], [], [], {}, []
     for e in items:
         st = e.get("st") or {}
         state, eid = e.get("state"), e["id"]
@@ -93,6 +98,9 @@ def plan(cfg, gid, counts: dict | None = None) -> dict:
         if e.get("needs_words") or e.get("hold"):
             if state in ("failed", "held"):
                 left.append((eid, "held on purpose, or waiting for its words"))
+            continue
+        if state == "failed" and hybrid.is_oom(st.get("error")):
+            to_hybrid.append(eid)          # BUILD 99: out of memory is never tried again on the card alone
             continue
         if state == "failed":
             target = again
@@ -112,7 +120,8 @@ def plan(cfg, gid, counts: dict | None = None) -> dict:
         if c.get("hash") and h and c["hash"] != h:
             n = 0                    # its words (or anything it is made from) changed since: the count starts over
         reason = reason_of(st)
-        twice = n >= 1 and c.get("reason") == reason and target is fresh     # BUILD 84: held twice running for one reason
+        # BUILD 84: held twice running for one reason; BUILD 99: failed twice running for one reason, too
+        twice = n >= 1 and c.get("reason") == reason and (target is fresh or target is again)
         if n >= TIRED_AFTER or twice:
             tired.append({"id": eid, "kind": e.get("kind"), "words": str(e.get("words") or "")[:160], "times": n + 1 if twice else n,
                           "why": (why[0] if why else (st.get("error") or "no reason written"))[:200], "state": state,
@@ -133,7 +142,8 @@ def plan(cfg, gid, counts: dict | None = None) -> dict:
     except Exception as ex:  # noqa: BLE001 — the redo still puts back what it can
         log.warning("redo: Approve everything here could not plan (%s)", ex)
         release["error"] = f"{type(ex).__name__}: {ex}"[:300]
-    return {"again": again, "fresh": fresh, "release": release, "left": left, "tired": tired, "hashes": hashes}
+    return {"again": again, "fresh": fresh, "release": release, "left": left, "tired": tired, "hashes": hashes,
+            "to_hybrid": to_hybrid}
 
 
 # ------------------------------------------------------------------------------------------------ doing it
@@ -179,6 +189,17 @@ def do(cfg, gid, who: str = WHO, releases: bool = True, approver: str = "Claude 
             out["errors"].append(f"try again: {type(ex).__name__}: {ex}"[:300])
             lines.append(f"Try again: NOT done — {type(ex).__name__}: {ex}"[:300])
 
+    # 2b. failed for want of memory -> the hybrid lane (BUILD 99)
+    out["to_hybrid"] = []
+    if p.get("to_hybrid"):
+        try:
+            r = world.to_hybrid(cfg, gid, p["to_hybrid"], who)
+            out["to_hybrid"] = list(r.get("moved") or [])
+            lines.append(f"Hybrid lane (out of memory on the card alone): {r.get('message')}  {', '.join(out['to_hybrid'])}")
+        except Exception as ex:  # noqa: BLE001
+            out["errors"].append(f"hybrid lane: {type(ex).__name__}: {ex}"[:300])
+            lines.append(f"Hybrid lane: NOT done — {type(ex).__name__}: {ex}"[:300])
+
     # 3. picture gate / loose pieces -> Make again
     for eid in p["fresh"]:
         try:
@@ -213,7 +234,7 @@ def do(cfg, gid, who: str = WHO, releases: bool = True, approver: str = "Claude 
     if p["left"]:
         lines.append(f"Left alone: {len(p['left'])}")
         lines += [f"    {eid}: {why}" for eid, why in p["left"]]
-    if not (out["again"] or out["fresh"] or out["released"]):
+    if not (out["again"] or out["fresh"] or out["released"] or out["to_hybrid"]):
         lines.append("Nothing needed putting back.")
     out["lines"] = lines
     rep = _wd(cfg, gid) / f"REDO_{now:%Y-%m-%d}.txt"

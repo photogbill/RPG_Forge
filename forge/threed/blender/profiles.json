@@ -60,7 +60,8 @@
     "bl_ext.blender_org.propgon_uv_trim",
     "bl_ext.blender_org.texel_kit",
     "bl_ext.blender_org.ucupaint",
-    "node_wrangler"
+    "node_wrangler",
+    "bl_ext.blender_org.material_library"
    ]
   },
   "retopo_bake": {
@@ -75,7 +76,8 @@
     "bl_ext.blender_org.PolyQuilt_Fork",
     "bl_ext.blender_org.cut_plane",
     "bl_ext.blender_org.EdgeFlow",
-    "bl_ext.blender_org.looptools"
+    "bl_ext.blender_org.looptools",
+    "bl_ext.blender_org.mesh_repair_tools"
    ]
   },
   "terrain": {
@@ -84,7 +86,8 @@
     "bl_ext.blender_org.pterrain",
     "bl_ext.blender_org.srtm_terrain_importer",
     "bl_ext.blender_org.antlandscape",
-    "BlenderGIS-master"
+    "BlenderGIS-master",
+    "bl_ext.blender_org.terrainmixer"
    ]
   },
   "osm": {
@@ -108,7 +111,9 @@
     "bl_ext.blender_org.dynamic_skinning",
     "bl_ext.blender_org.wiggle_bones",
     "rigify",
-    "bl_ext.blender_org.SMEAR"
+    "bl_ext.blender_org.SMEAR",
+    "bl_ext.blender_org.animall",
+    "bl_ext.blender_org.skinify_rig"
    ]
   },
   "cloth": {
@@ -137,7 +142,8 @@
   "sky": {
    "modules": [
     "bl_ext.blender_org.dynamic_sky",
-    "bl_ext.blender_org.sun_position"
+    "bl_ext.blender_org.sun_position",
+    "bl_ext.blender_org.easy_clouds"
    ]
   },
   "people": {
@@ -147,7 +153,9 @@
     "bl_ext.blender_org.mixamo_rig",
     "bl_ext.blender_org.wiggle_bones",
     "rigify",
-    "bl_ext.blender_org.SMEAR"
+    "bl_ext.blender_org.SMEAR",
+    "bl_ext.blender_org.animall",
+    "bl_ext.blender_org.iocgpoly_lip_sync"
    ]
   },
   "painterly": {
@@ -161,13 +169,36 @@
     "bl_ext.blender_org.univ",
     "bl_ext.blender_org.texel_density_checker"
    ]
+  },
+  "lighting": {
+   "modules": [
+    "bl_ext.blender_org.tri_lighting"
+   ]
+  },
+  "imports": {
+   "modules": [
+    "bl_ext.blender_org.autodesk_3ds_format"
+   ]
+  },
+  "hair": {
+   "modules": [
+    "bl_ext.blender_org.mpfb",
+    "bl_ext.blender_org.wiggle_bones",
+    "bl_ext.blender_org.wiggle_2",
+    "bl_ext.blender_org.vrm",
+    "bl_ext.blender_org.animall",
+    "rigify"
+   ]
   }
  },
  "licences": {
   "_default": "GPL-3.0-or-later (Blender extension: the add-on's code; what it makes is ours)",
-  "bl_ext.user_default.blenderkit": "GPL-3.0 (code); assets CC0 or BlenderKit Royalty-Free \u2014 keep each asset's line",
+  "bl_ext.user_default.blenderkit": "GPL-3.0 (code); assets CC0 or BlenderKit Royalty-Free — keep each asset's line",
   "bl_ext.user_default.blosm": "GPL-3.0; OpenStreetMap data ODbL (credit in the game); never Google 3D Tiles",
-  "BlenderGIS-master": "GPL-3.0"
+  "BlenderGIS-master": "GPL-3.0",
+  "bl_ext.blender_org.ikea_browser": "NOT USED in any profile: the models it fetches are IKEA's own, with no licence to ship them in a game",
+  "bl_ext.blender_org.vrm": "MIT or GPL-3.0-or-later (its manifest); VRM spring bones are a reference for hair sway, nothing of it ships",
+  "bl_ext.blender_org.wiggle_2": "GPL-3.0-or-later; a preview of bone sway in Blender, nothing of it ships"
  },
- "_checked": "2026-11-21 02:40: every one of the 92 modules in William's Blender read live; each enabled add-on is in at least one profile except the connector (MCP) and the built-ins."
+ "_checked": "2026-11-21 02:40: every one of the 92 modules in William's Blender read live; each enabled add-on is in at least one profile except the connector (MCP) and the built-ins. 2026-11-23 18:05: ten add-ons William installed 17:30-17:35 read live; nine in profiles (Easy Clouds, Terrain Mixer, Mesh Repair Tools, Material Library, AnimAll, Skinify Rig, Lip Sync, Tri-lighting, Autodesk 3DS); IKEA Browser left out (licence). Lip Sync is installed but switched off in William's Blender; a people job switches it on for that run only. 2026-11-27 17:20 (BUILD 115 Part 0, Claude Opus): 108 modules read live, 95 enabled. New since 2026-11-23: Wiggle 2: RTX Edition 2.4.0 (11-23 18:55), Blendkit 3.21.7 (reinstalled 11-24), Archipack 1.3.8 (off), Mixamo Rig 1.11.11 as a scripts add-on (off; the extension is the one profiles load), Adobe Substance 3D 3.1.0 and Substance Textures Importer 7.2.0 (11-26), VRM format 4.10.5 (11-26). New profile 'hair' (MPFB, Wiggle Bones, Wiggle 2, VRM, AnimAll, Rigify). No add-on in this Blender grooms hair: no hair-card, groom or wig tool is installed."
 }

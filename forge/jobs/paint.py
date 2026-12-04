@@ -3,7 +3,8 @@
     scene_paint  prompt → render (~1 MP, default 1344×768) → [img2img from `init`] → [ControlNet] → upscale model →
                  cover-fit to `target` (default 1920×1080) → [refine: hires-fix repaint] → [face_fix: FaceDetailer]
                  → scene.png + raw.png + prov.json (+ control.png / control_overlay.png when a ControlNet ran)
-    repaint      the greybox → painting bridge: `init` is required; the output is the init's exact pixel size (no
+    repaint      the greybox → painting bridge: `init` (or `set`, BUILD 126: a paint-source set — its colour.png the
+                 start, its own depth.png the depth lock, its name in prov.json) is required; the output is the init's exact pixel size (no
                  crop), so the game's walk polygons, doors and spawns stay valid. `denoise` may be a list — one
                  painting per value, same seed, on one contact sheet.
     upscale      any images → upscale model → exact size (`fit`, cover or stretch) or ×`factor`.
@@ -216,6 +217,9 @@ def scene_paint(job: dict, ctx: Context, out: Path) -> dict:
 
 
 def repaint(job: dict, ctx: Context, out: Path) -> dict:
+    if job.get("set"):                         # BUILD 126: a paint-source set — its colour, locked by its own depth as it is
+        from ..suite.paint_source import set_job
+        job = set_job(job, ctx.resolve, out)
     j = _pick_models(ctx, job)
     init = ctx.resolve(j["init"])
     if not init.exists():
@@ -239,7 +243,8 @@ def repaint(job: dict, ctx: Context, out: Path) -> dict:
         _contact(out, names, labels, j.get("name"), (int(tw), int(th)))
     base = dict(provs[0])
     base.pop("denoise", None)
-    write_prov(out, j, **base, denoise=values, outputs=names, sweep=provs if len(values) > 1 else None)
+    write_prov(out, j, **base, denoise=values, outputs=names, sweep=provs if len(values) > 1 else None,
+               paint_source_set=job.get("_paint_source_set"))
     return {"outputs": names, "seed": seed, "size": [int(tw), int(th)], "denoise": values, "commercial_ok": base["commercial_ok"]}
 
 

@@ -25,6 +25,7 @@ done — the forge still stores the PATH of a filter and nothing else; a filter 
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import time
@@ -47,6 +48,8 @@ MENU = {
 HEIGHT_NAMES = ("height", "bump")
 COLOUR_NAMES = ("diffuse", "albedo")
 STORE = Path("local") / "ff_channels.json"
+log = logging.getLogger("forge.materials.ffchannels")
+
 WORK = "_ffwork"
 # what a set needs from each filter type: {the forge's channel: the menu's name}
 NEEDS = {
@@ -409,15 +412,14 @@ def proof(job: dict, ctx, out: Path, runner=None) -> dict:
         raise
     save_png(proof_sheet(res), out / "proof.png")
     arrays = res.pop("_arrays")
-    vinfo = ffdriver.version_info(exe) if exe and exe.exists() else {}
-    tool = ffdriver.tool_key(vinfo) if vinfo else str(job.get("_tool_key") or ffdriver.TOOL_KEY_FALLBACK)
+    tool, _lic, pf = ffdriver.provenance_fields(ctx, exe, job)
     rec = remember(res["filter_type"], res, res["filter"], tool, Path(getattr(ctx, "root", None) or cfgmod.ROOT))
     (out / "proof.json").write_text(json.dumps(res, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     removed = 0 if (job.get("keep_copy") or res["verdict"] == "no") else remove_copies(out)
     notes = [res["evidence"]]
     if res["verdict"] == "no":
         notes.append("the working copies are kept in this job's _ffwork folder so the failure can be looked at")
-    write_prov(out, job, op="ff_channel_proof", tool=tool, filter=res["filter"], filter_type=res["filter_type"],
+    write_prov(out, job, op="ff_channel_proof", tool=tool, **pf, filter=res["filter"], filter_type=res["filter_type"],
                verdict=res["verdict"], numbers=res.get("numbers"), notes=notes, working_copies_removed=removed,
                filter_licence_note="working copies of the filter were written into this job's folder to carry the channel "
                                    "and removed after the render; a filter is never committed or passed on")
@@ -484,9 +486,18 @@ def legacy_roughness(strength: np.ndarray | None, exponent: np.ndarray | None) -
 def render_set(job: dict, ctx, out: Path, runner=None) -> dict:
     """The ff_channels job handler."""
     from ..jobs.common import save_png, write_prov
-    from ..night3b.handoff_jobs import tool_line
     out = Path(out)
     root = Path(getattr(ctx, "root", None) or cfgmod.ROOT)
+    if job.get("match") and not job.get("force"):
+        # 2026-12-01: a job that was queued twice (the .bat started more than once) must cost nothing the second time.
+        tgt = ffdriver._resolve(root, job["match"])
+        if settled(tgt):
+            note = "this picture already has its channel set (or was found to have none) - nothing was rendered"
+            log.info("skipped %s: %s already settled", job.get("name"), tgt)
+            return {"outputs": [], "channels": {}, "true_channels": [], "measured": {}, "notes": [note], "already": True,
+                    "delivered": {"folder": str(tgt.parent), "stem": tgt.stem, "written": [],
+                                  "left": [{"file": tgt.stem + "_channels.json", "why": "already settled"}]},
+                    "exit_code": 0}
     exe = _check_ready(ctx, out, runner)
     fpath = ffdriver._resolve(root, job["filter"])
     if fpath.suffix.lower() != ".ffxml":
@@ -583,8 +594,26 @@ def render_set(job: dict, ctx, out: Path, runner=None) -> dict:
         how.setdefault(ch, "MISSING: Filter Forge gave no such channel for this filter"
                        + (" (a simple filter renders only the final picture)" if ftype == "simple" else ""))
     if job.get("tileable"):
-        sets, tinfo = tile_together(sets, "final", float(job.get("tile_band") or 0.12))
-        measured["tiled_together"] = tinfo
+        # 2026-12-01: the picture this set sits beside may never have been healed - its own job skips the heal when the
+        # render "already tiles", and <name>_tile.png is then the render itself. Healing here regardless made a
+        # different picture, and deliver_beside refused the whole set (98 picks). So: if the raw render IS the picture
+        # in use, every channel is left exactly as rendered.
+        as_is = None
+        if job.get("match"):
+            tgt = ffdriver._resolve(root, job["match"])
+            if tgt.is_file():
+                try:
+                    as_is = matches(sets["final"], look.load(tgt)[..., :3])
+                except Exception as e:  # noqa: BLE001 - a picture that cannot be compared is healed as before
+                    log.warning("could not compare the raw render with %s: %s", tgt, e)
+        if as_is and as_is.get("same"):
+            measured["tiled_together"] = {"skipped": "the picture in use was not healed - the raw render is that picture",
+                                          "match": as_is}
+            log.info("%s: no heal - the raw render is the picture in use (%s)", job.get("name"), as_is)
+        else:
+            sets, tinfo = tile_together(sets, "final", float(job.get("tile_band") or 0.12))
+            measured["tiled_together"] = tinfo
+            log.info("%s: healed with one geometry %s (raw against the picture in use: %s)", job.get("name"), tinfo.get("shift"), as_is)
     measured["seam"] = ffdriver.seam_score(sets["final"])
     files = {"final": f"{slot}.png"}
     look.save(sets["final"], out / files["final"])
@@ -609,15 +638,14 @@ def render_set(job: dict, ctx, out: Path, runner=None) -> dict:
     # beside an existing picture
     delivered = deliver_beside(job, root, sets, how, notes) if job.get("beside") else None
     removed = 0 if job.get("keep_copy") else remove_copies(out)
-    vinfo = ffdriver.version_info(exe) if exe and exe.exists() else {}
-    tool = ffdriver.tool_key(vinfo) if vinfo else str(job.get("_tool_key") or ffdriver.TOOL_KEY_FALLBACK)
-    lic = [tool_line(ctx, tool)]
+    tool, rec, pf = ffdriver.provenance_fields(ctx, exe, job)          # BUILD 116: version, program, licence line
+    lic = [rec]
     ok = all(r.get("commercial_ok") is True for r in lic)
     report = {"filter": info["file"], "filter_name": info["name"], "filter_type": ftype, "preset": preset,
               "variation": variation, "size": list(size), "channels": how, "files": files, "measured": measured,
               "delivered": delivered, "notes": notes}
     (out / "channels.json").write_text(json.dumps(report, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    write_prov(out, job, op="ff_channels", tool=tool, filter_forge_version=vinfo.get("FileVersion"), filter=info["file"],
+    write_prov(out, job, op="ff_channels", tool=tool, **pf, filter=info["file"],
                filter_path=info["path"], filter_name=info["name"], filter_library_id=info["library_id"], filter_type=ftype,
                preset=preset, variation=variation, channels=how, numbers=ask, measured=measured, licences=lic,
                commercial_ok=ok, notes=notes, working_copies_removed=removed,
@@ -627,7 +655,8 @@ def render_set(job: dict, ctx, out: Path, runner=None) -> dict:
     true = sorted(ch for ch, h in how.items() if h.startswith("true"))
     return {"outputs": list(files.values()) + ["channels.json", "contact.png", "moving_light.png", "tasks.xml"],
             "channels": how, "true_channels": true, "measured": measured, "notes": notes, "delivered": delivered,
-            "commercial_ok": ok, "tool": tool, "exit_code": code}
+            "commercial_ok": ok, "tool": tool, "exit_code": code,
+            "filter_forge_version": pf["filter_forge_version"], "licence_line": pf["licence_line"]}
 
 
 BESIDE = (("normal", "_ffnormal", 8), ("height", "_height", 16), ("roughness", "_rough", 8), ("ambient_occlusion", "_ao", 8),
@@ -668,7 +697,21 @@ def deliver_beside(job: dict, root: Path, sets: dict, how: dict, notes: list[str
                                     "from_job": job.get("id"), "channels": how, "match": m}, indent=1, ensure_ascii=False) + "\n",
                         encoding="utf-8")
         rep["written"].append(side.name)
+    elif not rep["written"] and not rep["left"] and not side.exists():
+        mark_none(side, job.get("id"), how, m)
+        rep["marked"] = side.name
     return rep
+
+
+def mark_none(side: Path, from_job, how: dict | None, m: dict | None) -> None:
+    """2026-12-01: the picture matched and Filter Forge gave no true channel for it (a simple filter renders only the
+    final picture). Written down beside it so the plan stops queueing it every run. Delete this file, or queue the
+    job with "force": true, to try again."""
+    side.write_text(json.dumps({"_what": "Filter Forge gave no true channel for this picture (forge/materials/ffchannels.py). "
+                                         "Delete this file to have it tried again.",
+                                "none": True, "from_job": from_job, "channels": how or {}, "match": m}, indent=1,
+                               ensure_ascii=False) + "\n", encoding="utf-8")
+    log.info("marked %s: no true channel", side)
 
 
 # ------------------------------------------------------------------ plans (which jobs to queue)
@@ -699,6 +742,70 @@ def has_true_set(picture: Path) -> bool:
     return Path(picture).with_name(Path(picture).stem + "_ffnormal.png").is_file()
 
 
+def settled(picture: Path) -> bool:
+    """Nothing more to render for this picture: it has a true normal, or the note beside it (<stem>_channels.json) says
+    which channels were written - a set with no normal counts - or that there are none. (2026-12-01: has_true_set alone
+    sent every pick without a normal map round again each run.)"""
+    p = Path(picture)
+    return has_true_set(p) or p.with_name(p.stem + "_channels.json").is_file()
+
+
+def _kept_raws(exe, task_file, out, timeout):
+    return 0, "no render: the raw renders already in this folder were used again (ff-recover)"
+
+
+def recover(root: Path, jobs_dir: Path, out_root: Path, ctx, dry: bool = False, say=None) -> list[dict]:
+    """2026-12-01: put right what earlier runs left, with no rendering. For the last finished ff_channels job of every
+    picture that is not settled yet:
+      * refused ("this render is not the picture already there") with its raw renders still in the job's folder - the
+        set is built again from those raws (the heal is now skipped when the picture in use was never healed);
+      * matched but no true channel - the note is written beside the picture so it is not queued again.
+    Returns one row a picture it touched."""
+    latest: dict[str, dict] = {}
+    for p in sorted((Path(jobs_dir) / "done").glob("*channels_*.json")):
+        try:
+            j = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if j.get("type") == "ff_channels" and j.get("match") and j.get("id"):
+            latest[str(j["match"]).lower()] = j              # sorted by id is sorted by time: the last one wins
+    rows = []
+    for j in latest.values():
+        tgt = ffdriver._resolve(root, j["match"])
+        if not tgt.is_file() or settled(tgt):
+            continue
+        res = j.get("result") or {}
+        d = res.get("delivered") or {}
+        out = Path(out_root) / str(j["id"])
+        slot = str(j.get("slot_name") or "material")
+        row = {"id": j["id"], "name": j.get("name"), "picture": str(tgt)}
+        if d.get("refused") and "not the picture already there" in str(d["refused"]):
+            if not (out / f"{slot}_raw_final.png").is_file():
+                row.update(ok=False, how="refused, and its raw renders are gone - it will be rendered again")
+            elif dry:
+                row.update(ok=True, how="would build the set again from the kept raws")
+            else:
+                try:
+                    job = {k: v for k, v in j.items() if k not in ("result", "started_at", "finished_at", "error", "traceback")}
+                    r = render_set(job, ctx, out, runner=_kept_raws)
+                    dd = r.get("delivered") or {}
+                    row.update(ok=not dd.get("refused"), how="from the kept raws: " + (", ".join(dd.get("written") or [])
+                               or str(dd.get("refused") or "nothing new to write")), result=r)
+                except Exception as e:  # noqa: BLE001 - one bad picture does not stop the rest
+                    row.update(ok=False, how=f"could not be built from the raws: {type(e).__name__}: {e}")
+        elif not d.get("refused") and not res.get("true_channels") and (d.get("match") or {}).get("same"):
+            if not dry:
+                mark_none(tgt.with_name(tgt.stem + "_channels.json"), j["id"], res.get("channels"), d.get("match"))
+            row.update(ok=True, how="no true channel for this filter - marked, so it is not rendered again")
+        else:
+            continue
+        log.info("recover %s: %s", row["name"], row["how"])
+        if say:
+            say(f"  {row['name']}: {row['how']}")
+        rows.append(row)
+    return rows
+
+
 def library_plan(root: Path, folder: Path, batch: str = "materials/ff_channels") -> dict:
     """For a library folder with a _sources.json ({name: {"from": "out/<job>/<file>"}}): the jobs to queue, and the
     pictures that have no Filter Forge job behind them (they keep the brightness guess, and the report says so)."""
@@ -712,7 +819,7 @@ def library_plan(root: Path, folder: Path, batch: str = "materials/ff_channels")
     for pic in relief.wanted(folder):
         if pic.stem.endswith(look.ALL_ENDINGS):
             continue
-        if has_true_set(pic):
+        if settled(pic):
             done.append(pic.name)
             continue
         frm = (src.get(pic.stem) or {}).get("from")
@@ -739,7 +846,7 @@ def picks_plan(root: Path, cull_file: Path, batch: str = "materials/ff_picks_cha
         if not pic.is_file():
             skipped.append({"id": r.get("id"), "why": f"{pic.name} is not in {r['render_dir']}"})
             continue
-        if has_true_set(pic):
+        if settled(pic):
             done.append(str(r.get("id")))
             continue
         job = job_for_picture(root, pic, rd, batch)

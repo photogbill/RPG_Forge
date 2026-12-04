@@ -5,15 +5,15 @@
   "height": 10,
   "trunk_radius": 0.2,
   "fork_height": 0.4,
-  "limbs": 10,
+  "limbs": 50,
   "limb_tilt": [
-   25,
-   55
+   35,
+   65
   ],
   "crown_centre_z": 5.2,
-  "crown_radius": 1.6,
+  "crown_radius": 1.9,
   "crown_half_height": 4.9,
-  "crown_floor": 0.3,
+  "crown_floor": 0.2,
   "masses": 22,
   "mass_radius": [
    0.6,
@@ -40,7 +40,24 @@
    0.78,
    0.86,
    0.72
-  ]
+  ],
+  "crown_shape": "cone",
+  "limb_len": 0.9,
+  "plume_width": 0.6,
+  "plume_flat": 0.9,
+  "cone_power": 0.75,
+  "evergreen": true
  },
- "_by": "BUILD 98 Part 7, Claude Opus 2026-11-21 (\u25c6 numbers: Fable or William tune them in the Trees tab; every species is shown on one sheet beside its real reference before it is used)"
+ "_by": "BUILD 98 Part 7, Claude Opus 2026-11-21 (◆ numbers: Fable or William tune them in the Trees tab; every species is shown on one sheet beside its real reference before it is used)",
+ "season": {
+  "winter": {
+   "leaf_tint": [
+    0.8,
+    0.78,
+    0.62
+   ],
+   "bare": false
+  }
+ },
+ "_build99": "BUILD 99 Part 1, Claude Opus 2026-11-23: crown_shape, leaf and seasons (◆ numbers; Fable or William tune them in the Trees tab). Not looked at beside a reference yet: the world queue holds what it grows until it is."
 }

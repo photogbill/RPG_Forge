@@ -60,11 +60,11 @@ Optional (default): `negative` (None), `seed` (-1), `size` ([1344, 768]), `targe
 
 ## `repaint`  (GPU)
 
-Image-to-image from a greybox (roadmap F2): `init` is required and the painting comes back at the init's exact pixel size (stretched, never cropped) so walk polygons, doors and spawns stay valid. `denoise` (default 0.55) may be a list, e.g. [0.45, 0.55, 0.65] — one painting per value, same seed, on one contact sheet labelled with denoise and a layout-agreement score. Takes `control`, `refine`, `face_fix`, `freeu`, `upscale` like scene_paint. Output: scene[_dNNN].png, raw*.png, contact.png, prov.json.
+Image-to-image from a greybox (roadmap F2): `init` is required and the painting comes back at the init's exact pixel size (stretched, never cropped) so walk polygons, doors and spawns stay valid. `denoise` (default 0.55) may be a list, e.g. [0.45, 0.55, 0.65] — one painting per value, same seed, on one contact sheet labelled with denoise and a layout-agreement score. Takes `control`, `refine`, `face_fix`, `freeu`, `upscale` like scene_paint. Output: scene[_dNNN].png, raw*.png, contact.png, prov.json. BUILD 126: `set` (a paint-source set's folder, out/paint_source/<game>/<place>/<camera>_<nn>) may stand for `init`: the set's colour.png is the start and its own depth.png the depth lock as it is (control type depth, preprocessed; strength 0.85 unless `control` says), and prov.json names the set.
 
-Required: `prompt`, `init`
+Required: `prompt` (and `init` or `set`)
 
-Optional (default): `negative` (None), `seed` (-1), `denoise` (0.55), `size` (None), `megapixels` (1.0), `target` (None), `control` (None), `upscale` (True), `refine` (True), `face_fix` (False), `freeu` (False), `graph` ('sdxl'), `checkpoint` (None), `loras` (None), `steps` (None), `cfg` (None), `sampler` (None), `scheduler` (None), `style_prefix` (None), `game` (None)
+Optional (default): `init` (None), `set` (None), `negative` (None), `seed` (-1), `denoise` (0.55), `size` (None), `megapixels` (1.0), `target` (None), `control` (None), `upscale` (True), `refine` (True), `face_fix` (False), `freeu` (False), `graph` ('sdxl'), `checkpoint` (None), `loras` (None), `steps` (None), `cfg` (None), `sampler` (None), `scheduler` (None), `style_prefix` (None), `game` (None)
 
 ## `upscale`  (GPU)
 

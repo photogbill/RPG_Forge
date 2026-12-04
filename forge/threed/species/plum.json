@@ -1,6 +1,6 @@
 {
  "name": "plum",
- "about": "A fruiting plum tree (\u2726 William's list): small and upright, dark bark with pale lenticels, a twiggy rounded crown of narrow oval leaves.",
+ "about": "A fruiting plum tree (✦ William's list): small and upright, dark bark with pale lenticels, a twiggy rounded crown of narrow oval leaves.",
  "numbers": {
   "height": 4.6,
   "trunk_radius": 0.13,
@@ -35,7 +35,35 @@
    0.3,
    0.24,
    0.22
-  ]
+  ],
+  "crown_shape": "round_spreading",
+  "air": 0.5
  },
- "_by": "BUILD 98 Part 7, Claude Opus 2026-11-21 (\u25c6 numbers: Fable or William tune them in the Trees tab; every species is shown on one sheet beside its real reference before it is used)"
+ "_by": "BUILD 98 Part 7, Claude Opus 2026-11-21 (◆ numbers: Fable or William tune them in the Trees tab; every species is shown on one sheet beside its real reference before it is used)",
+ "season": {
+  "spring": {
+   "blossom": "white",
+   "blossom_share": 0.9,
+   "leaf_share": 0.15
+  },
+  "summer": {
+   "fruit": [
+    92,
+    38,
+    96
+   ],
+   "fruit_share": 0.4
+  },
+  "autumn": {
+   "sprig_green": [
+    176,
+    130,
+    52
+   ]
+  },
+  "winter": {
+   "bare": true
+  }
+ },
+ "_build99": "BUILD 99 Part 1, Claude Opus 2026-11-23: crown_shape, leaf and seasons (◆ numbers; Fable or William tune them in the Trees tab). Not looked at beside a reference yet: the world queue holds what it grows until it is."
 }

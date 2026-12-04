@@ -4,3 +4,8 @@
 mcp==2.3.0
 # Pillow: to show Claude the pictures the forge made, downsized.
 Pillow>=10.0
+# BUILD 112 Part 3 (the desk's door) serves HTTP with what mcp already brings; pinned at the versions checked, licences
+# recorded in docs/DESK.md: uvicorn BSD-3, starlette BSD-3, httpx2 BSD-3, sse-starlette BSD-3, anyio MIT, pydantic MIT.
+uvicorn==0.54.0
+starlette==1.7.0
+httpx2==2.14.0

@@ -28,11 +28,12 @@
    "id": "filter_forge",
    "name": "Filter Forge 15",
    "paths": [
-    "C:\\Program Files\\Filter Forge 15\\Bin\\FFXCmdRenderer-x64.exe"
+    "C:\\Program Files\\Filter Forge 15\\Bin\\FFXCmdRenderer-x64.exe",
+    "C:\\Program Files\\Filter Forge 9\\Bin\\FFXCmdRenderer-x64.exe"
    ],
    "licence": "William's own licence (commercial use of rendered output allowed)",
    "for": "material channels (BUILD 87)",
-   "op": "jobs.submit (filter_forge)"
+   "op": "jobs.submit (filter_forge, ff_channels); filterforge.palette, filterforge.try (the palette, BUILD 116)"
   },
   {
    "id": "material_maker",
@@ -115,13 +116,143 @@
    "id": "photoshop",
    "name": "Adobe Photoshop",
    "paths": [
+    "C:\\Program Files\\Adobe\\Adobe Photoshop 2027\\Photoshop.exe",
     "C:\\Program Files\\Adobe\\Adobe Photoshop 2026\\Photoshop.exe",
     "C:\\Program Files\\Adobe\\Adobe Photoshop 2025\\Photoshop.exe"
    ],
    "licence": "William's own licence",
-   "for": "the town's colour grade, exported as a .cube LUT (Part 9)",
+   "for": "the round trip (open any picture, texture or model's colour map, edit by hand, taken back as a new try: forge/roundtrip.py); its jobs ps_alpha, ps_fill, ps_action, ps_layers, ps_expand through COM while the Photoshop bridge is switched on (BUILD 116); and the town's colour grade, exported as a .cube LUT (Part 9)",
    "by_hand": "William grades the stills the forge renders and exports File -> Export -> Color Lookup Tables (.cube)",
-   "op": "look.lut"
+   "op": "photoshop.status, photoshop.open, photoshop.run, look.lut",
+   "name_from_folder": true,
+   "roundtrip": {
+    "verb": "edited"
+   },
+   "switch": "local/photoshop_switch.json — only the person switches it on (Home -> Photoshop); off, the forge never drives it",
+   "version_pinned": "Photoshop 2027 first (the owner's word, 2026-11-28), then 2026, 2025; the forge starts it if no Photoshop is open and refuses if another version is open; the version that answered is on every result's record"
+  },
+  {
+   "id": "media_encoder",
+   "name": "Adobe Media Encoder",
+   "paths": [
+    "C:\\Program Files\\Adobe\\Adobe Media Encoder 2027\\Adobe Media Encoder.exe",
+    "C:\\Program Files\\Adobe\\Adobe Media Encoder 2026\\Adobe Media Encoder.exe"
+   ],
+   "licence": "the owner's own Creative Cloud licence (what it encodes is the owner's)",
+   "for": "video masters and trailers through its watch folders (engines\\media_encoder\\watch\\<preset>\\); job ame_encode, with theora: true for an Ogg Theora .ogv Godot can play (ffmpeg)",
+   "op": "jobs.submit ame_encode / theora",
+   "by_hand": "add each watch folder in Media Encoder once (docs/MEDIA_ENCODER.md)"
+  },
+  {
+   "id": "texturecraft",
+   "name": "TextureCraft 0.6.1 (painting on a 3D model)",
+   "short_name": "TextureCraft 0.6.1",
+   "paths": [
+    "engines\\craft\\texturecraft\\0.6.1\\texturecraft.exe"
+   ],
+   "cli": "engines\\craft\\texturecraft\\0.6.1\\texturecraft-cli.exe",
+   "licence": "MIT OR Apache-2.0, at the user's option (the pinned release's LICENSE-MIT and LICENSE-APACHE, read 2026-11-27); bundled fonts OFL / Ubuntu Font Licence. The ArtCraft name and logos are a separate brand licence: never in anything we ship",
+   "version_pinned": "v0.6.1, commit 34a196190fe2, texturecraft-0.6.1-windows-x64-portable.zip md5 4835445bd3df224045eeaba58f359d48",
+   "for": "mend what a made model got wrong (a face, a seam, lettering, hair baked onto a body) on its own colour map: Review & approve -> 3D models -> Paint its colour map in TextureCraft; the forge prepares the project and takes the paint back on a copy of the model (BUILD 116 Part 3)",
+   "op": "photoshop.open with tool texturecraft (the round trip)",
+   "roundtrip": {
+    "verb": "made",
+    "hooks": "forge.plugins.craft.texturecraft",
+    "back_exts": [
+     ".tcraft"
+    ]
+   },
+   "install": "get_craft_apps.bat (pinned, sha256 + md5 checked)",
+   "settings": "its window keeps its settings in %APPDATA%\\TextureCraft (no portable mode in this release); the forge's files never go there"
+  },
+  {
+   "id": "effectcraft",
+   "name": "EffectCraft 0.25.1 (motion graphics, compositing)",
+   "short_name": "EffectCraft 0.25.1",
+   "paths": [
+    "engines\\craft\\effectcraft\\0.25.1\\effectcraft.exe"
+   ],
+   "cli": "engines\\craft\\effectcraft\\0.25.1\\effectcraft-cli.exe",
+   "licence": "MIT OR Apache-2.0, at the user's option (the pinned release's LICENSE-MIT and LICENSE-APACHE, read 2026-11-27); bundled fonts OFL / Ubuntu Font Licence. The ArtCraft name and logos are a separate brand licence: never in anything we ship",
+   "version_pinned": "v0.25.1, commit f5ce0dc56803, effectcraft-0.25.1-windows-x64-portable.zip md5 4f441336d2da00189f859dfa895e3305",
+   "for": "drawn motion: hit and spell effects as flipbooks (craft_flipbook), title motion, transitions; Effekseer keeps the live particles",
+   "op": "craft.flipbook, craft.status",
+   "roundtrip": {
+    "verb": "made"
+   },
+   "install": "get_craft_apps.bat (pinned, sha256 + md5 checked)",
+   "settings": "portable: settings beside it; its disk and media cache go to %LOCALAPPDATA%\\EffectCraft unless set in Edit > Preferences > Disk"
+  },
+  {
+   "id": "vectorcraft",
+   "name": "VectorCraft 0.24.1 (vector art)",
+   "short_name": "VectorCraft 0.24.1",
+   "paths": [
+    "engines\\craft\\vectorcraft\\0.24.1\\vectorcraft.exe"
+   ],
+   "cli": "engines\\craft\\vectorcraft\\0.24.1\\vectorcraft-cli.exe",
+   "licence": "MIT OR Apache-2.0, at the user's option (the pinned release's LICENSE-MIT and LICENSE-APACHE, read 2026-11-27); bundled fonts OFL / Ubuntu Font Licence. The ArtCraft name and logos are a separate brand licence: never in anything we ship",
+   "version_pinned": "v0.24.1, commit f4922aa7ac99, vectorcraft-0.24.1-windows-x64-portable.zip md5 0458929ec7ef17d2f93174c64702f5b7",
+   "for": "menu icons and symbols, gamepad and map symbols: vector sources -> PNG at the game's sizes (craft_icons), the sources kept",
+   "op": "craft.icons, craft.status",
+   "roundtrip": {
+    "verb": "made",
+    "hooks": "forge.plugins.craft.vector",
+    "back_exts": [
+     ".svg",
+     ".vectorcraft",
+     ".pdf",
+     ".ai"
+    ]
+   },
+   "install": "get_craft_apps.bat (pinned, sha256 + md5 checked)",
+   "settings": "portable: preferences, libraries and logs in VectorCraftData beside it; nothing in %APPDATA%"
+  },
+  {
+   "id": "solidcraft",
+   "name": "SolidCraft (parametric 3D CAD, Tangency Labs)",
+   "short_name": "SolidCraft",
+   "paths": [
+    "C:\\Program Files\\SolidCraft\\solidcraft.exe",
+    "%LOCALAPPDATA%\\Programs\\SolidCraft\\solidcraft.exe",
+    "%LOCALAPPDATA%\\SolidCraft\\solidcraft.exe"
+   ],
+   "cli": [
+    "C:\\Program Files\\SolidCraft\\solidcraft-cli.exe",
+    "%LOCALAPPDATA%\\Programs\\SolidCraft\\solidcraft-cli.exe",
+    "%LOCALAPPDATA%\\SolidCraft\\solidcraft-cli.exe"
+   ],
+   "licence": "MIT OR Apache-2.0, at the user's option (the release's own LICENSE-MIT and LICENSE-APACHE, read 2026-11-28); the ArtCraft / Tangency Labs names and logos never ship",
+   "for": "exact hard-surface props made by script (crates, furniture, machinery, signs, parts) -> .glb -> a 3D try in Review; Claude drives it",
+   "op": "craft.solid",
+   "roundtrip": {
+    "verb": "made"
+   },
+   "install": "installed by the owner (2026-11-28)"
+  },
+  {
+   "id": "figcraft",
+   "name": "FigCraft (interface design)",
+   "short_name": "FigCraft",
+   "paths": [
+    "C:\\Program Files\\ArtCraft\\FigCraft\\figcraft.exe",
+    "%LOCALAPPDATA%\\Programs\\ArtCraft\\FigCraft\\figcraft.exe",
+    "C:\\Program Files\\FigCraft\\figcraft.exe",
+    "%LOCALAPPDATA%\\Programs\\FigCraft\\figcraft.exe"
+   ],
+   "cli": [
+    "C:\\Program Files\\ArtCraft\\FigCraft\\figcraft-cli.exe",
+    "%LOCALAPPDATA%\\Programs\\ArtCraft\\FigCraft\\figcraft-cli.exe",
+    "C:\\Program Files\\FigCraft\\figcraft-cli.exe",
+    "%LOCALAPPDATA%\\Programs\\FigCraft\\figcraft-cli.exe"
+   ],
+   "licence": "MIT OR Apache-2.0, at the user's option (the release's own LICENSE-MIT and LICENSE-APACHE, read 2026-11-28); the ArtCraft / Tangency Labs names and logos never ship",
+   "for": "menu skin, HUD panels and icon sheets drafted by script, rendered to PNG/SVG; Claude drives it (the look stays the owner's)",
+   "op": "craft.fig",
+   "roundtrip": {
+    "verb": "made"
+   },
+   "install": "installed by the owner (2026-11-28)"
   },
   {
    "id": "polyhaven",
@@ -160,6 +291,19 @@
    "licence": "CC0 or BlenderKit Royalty-Free (never shipped loose)",
    "for": "the Libraries shelf, from inside Blender",
    "op": "library.import (source blenderkit, the asset's own licence line kept)"
+  },
+  {
+   "id": "cloudflared",
+   "name": "cloudflared 2026.11.2 (Cloudflare's tunnel program)",
+   "paths": [
+    "engines\\cloudflared\\2026.11.2\\cloudflared.exe"
+   ],
+   "version_args": [
+    "--version"
+   ],
+   "licence": "Apache-2.0. Pinned: cloudflared-windows-amd64.exe 2026.11.2, sha256 555b46c85582461d189cac30d14ad05480d612613801be9f110b8ce08c5b2113 (checked by door_test_open.bat before use)",
+   "for": "the desk's door test (BUILD 112 Part 0); Part 3's internet door only if the owner says yes",
+   "op": "none (door_test_open.bat)"
   }
  ]
 }

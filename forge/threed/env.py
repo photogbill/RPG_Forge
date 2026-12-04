@@ -124,7 +124,37 @@ class RigEnv:
         first = [base, base / "Library" / "mingw-w64" / "bin", base / "Library" / "usr" / "bin", base / "Library" / "bin",
                  base / "Scripts", base / "bin"]
         env["PATH"] = os.pathsep.join([str(d) for d in first if d.exists()] + [env.get("PATH", "")])
+        dll = self.draco_library()
+        if dll:                                                # BUILD 99 part 3: see draco_library
+            env["BLENDER_EXTERN_DRACO_LIBRARY_PATH"] = dll
         return env
+
+    def draco_library(self) -> str:
+        """BUILD 99 part 3: the glTF exporter of the Blender inside this Python checks for its Draco library on every
+        export and prints "ERROR Draco mesh compression is not available" when it is missing — whatever the export asks
+        (the forge never compresses: the game reads plain .glb, and every export says export_draco_mesh_compression_enable
+        =False). The line hid real errors in the logs. Blender's own installed copy of the library (forge.json
+        threed.draco_library, else beside threed.blender_program / the add-on profiles' Blender) is named to it, so the
+        check passes; nothing is compressed. '' when none is found (the line is then reworded where it is logged)."""
+        try:
+            from .. import config as cfgmod
+            t = (cfgmod.load().get("threed") or {})
+        except Exception:  # noqa: BLE001
+            t = {}
+        given = t.get("draco_library")
+        if given and Path(given).is_file():
+            return str(given)
+        prog = t.get("blender_program") or self.blender_exe
+        if not prog:
+            try:
+                from ..blenderrun import blender_program
+                prog = blender_program()
+            except Exception:  # noqa: BLE001
+                prog = ""
+        if prog and Path(prog).exists():
+            for c in sorted(Path(prog).parent.glob("*/python/lib/site-packages/extern_draco.dll"), reverse=True):
+                return str(c)
+        return ""
 
     def blender_command(self, script: Path, args: list[str]) -> tuple[list[str], dict] | None:
         """How to run one of the forge's Blender scripts here: the rigging environment's Python (Blender as a module),
@@ -233,11 +263,25 @@ def run_blender(env: RigEnv, script: str, args: list, minutes: float = 20, log=N
     e["PYTHONIOENCODING"] = "utf-8"
     e["PYTHONUNBUFFERED"] = "1"
     lines: list[str] = []
+    turn = None
+    if not python:                         # BUILD 111 A7: a real Blender takes its turn (at most lanes.blender_at_once)
+        from .. import blenderrun as _turns
+        turn = (_turns.runs_dir(), f"{time.strftime('%Y%m%d-%H%M%S')}_{Path(script).stem}_{os.getpid()}")
+        try:
+            _turns.take_turn(turn[0], turn[1], os.environ.get("FORGE_WHO", "the forge"), _turns.at_once(None),
+                             float(_turns._lanes_cfg(None).get("blender_turn_wait_minutes", 30)),
+                             say=(lambda m: log.info(m)) if log else None)
+        except _turns.RunError as ex:
+            return -2, [str(ex)]
     try:
         proc = subprocess.Popen(cmd, cwd=str(env.root) if env.root.is_dir() else None, env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, encoding="utf-8", errors="replace")
     except Exception as ex:  # noqa: BLE001
+        if turn:
+            _turns._set_turn(turn[0], turn[1], None)
         return -2, [f"could not start Blender: {ex}"]
+    if turn:
+        _turns._set_turn(turn[0], turn[1], proc.pid)
     late = {"hit": False}
 
     def too_long() -> None:
@@ -254,8 +298,16 @@ def run_blender(env: RigEnv, script: str, args: list, minutes: float = 20, log=N
             if line:
                 lines.append(line)
                 if log and not line.startswith(("Fra:", "Info:")):
+                    if "Draco mesh compression is not available" in line:   # BUILD 99 part 3: not an error here
+                        if not late.get("draco_said"):
+                            late["draco_said"] = True
+                            log.info("   | (note) the glTF exporter has no Draco library here; not used — the forge writes "
+                                     "plain .glb, as the game reads")
+                        continue
                     log.info("   | %s", line[:400])
         code = proc.wait()
     finally:
         guard.cancel()
+        if turn:
+            _turns._set_turn(turn[0], turn[1], None)
     return (-1 if late["hit"] else code), lines

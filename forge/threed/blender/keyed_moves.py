@@ -208,7 +208,7 @@ def main(argv):
             tr.strips.new(a.name, int(a.frame_range[0]), a)
             tr.mute = True
         bpy.ops.export_scene.gltf(filepath=opt("--out"), export_format="GLB", export_animations=True,
-                                  export_animation_mode="NLA_TRACKS", export_force_sampling=True)
+                                  export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_draco_mesh_compression_enable=False)
     if opt("--save"):
         bpy.ops.wm.save_as_mainfile(filepath=opt("--save"))
     return 0

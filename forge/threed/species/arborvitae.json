@@ -1,0 +1,11 @@
+{
+ "name": "arborvitae",
+ "about": "An arborvitae (eastern white cedar, Thuja occidentalis): a tall narrow green spire of flat scale-leaf sprays from the ground up, the privacy-screen shrub of every subdivision; one plant at a time, set down along a lot line by the dresser (BUILD 99).",
+ "numbers": {"crown_shape": "cone", "height": 3.2, "trunk_radius": 0.07, "fork_height": 0.3, "limbs": 30, "limb_tilt": [20, 45],
+   "crown_centre_z": 1.6, "crown_radius": 0.55, "crown_half_height": 1.5, "crown_floor": 0.1, "masses": 14, "mass_radius": [0.25, 0.4],
+   "attractors": 3000, "step": 0.1, "reach": 0.8, "close": 0.12, "twig_radius": 0.006, "pipe": 2.35, "leaf_card": [0.22, 0.34],
+   "cards_per_twig": 6, "leaf": "scale", "bark": [0.42, 0.3, 0.22], "leaf_tint": [1.0, 1.0, 1.0], "cone_power": 0.6, "limb_len": 1.0,
+   "plume_width": 0.3, "plume_flat": 1.0, "evergreen": true},
+ "season": {"winter": {"bare": false, "sprig_green": [82, 100, 56]}},
+ "_by": "BUILD 99 Part 2.3, Claude Opus 2026-11-23 (\u25c6 numbers: Fable or William tune them in the Trees tab)"
+}

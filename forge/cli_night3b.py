@@ -8,6 +8,9 @@
   filter-forge presets <filter>      a filter's presets: number, seamless, size, which channel it renders
   filter-forge check                 is Filter Forge configured? (forge.json tools.filter_forge.exe)
   filter-forge task <job.json>       write the task XML a filter_forge job would run, without running it
+  filter-forge palette plan|render|tries|sheets|find|list|try|status [--game <id>]   the palette (BUILD 116):
+                                     one small render of every texture filter, found and never made again, and a
+                                     ticked filter tried as a full material (forge/materials/ffpalette.py has the detail)
 """
 from __future__ import annotations
 import json
@@ -84,9 +87,11 @@ def cmd_handoff(cfg: dict, args: list[str]) -> int:
 
 def cmd_filter_forge(cfg: dict, args: list[str]) -> int:
     from .night3b import ffdriver as ff
-    if not args or args[0] not in ("list", "presets", "check", "task"):
+    if not args or args[0] not in ("list", "presets", "check", "task", "palette"):
         print(__doc__); return 2
     sub, rest = args[0], args[1:]
+    if sub == "palette":
+        return cmd_ff_palette(cfg, rest)
     if sub == "check":
         for line in ff.doctor_lines(cfg):
             print(line)
@@ -128,6 +133,95 @@ def cmd_filter_forge(cfg: dict, args: list[str]) -> int:
         except (ValueError, FileNotFoundError) as e:
             print(f"✗ {e}"); return 1
         return 0
+    return 2
+
+
+def cmd_ff_palette(cfg: dict, args: list[str]) -> int:
+    """filter-forge palette <plan | render | tries | sheets | find | list | try | status> (BUILD 116)."""
+    import os
+    from . import config as cfgmod
+    from .materials import ffpalette as P
+    subs = ("plan", "render", "tries", "sheets", "find", "list", "try", "status")
+    if not args or args[0] not in subs:
+        print(P.__doc__); return 2
+    sub, rest = args[0], args[1:]
+    game = _opt(rest, "--game") or cfgmod.default_game(cfg)
+    try:
+        if sub == "plan":
+            r = P.plan(cfg, game, again="--again" in rest, retry_failed="--retry-failed" in rest)
+            print(f"{r['filters']} filters ({r['kinds']}); {r['texture_with_preset']} texture filters with a preset")
+            print(f"  rendered already (found, kept, not made again): {r['rendered_already']}")
+            if r["waiting_already"]:
+                print(f"  waiting in the queue already: {r['waiting_already']}")
+            print(f"  to render now: {r['to_render']}   -> {r['batch_file']}")
+            if r["failed_left_out"]:
+                print(f"  failed before, left out ({len(r['failed_left_out'])}): "
+                      + ", ".join(f"{x['name']} #{x['id']}" for x in r["failed_left_out"][:8])
+                      + "  — palette plan --retry-failed puts them back with a 45-minute limit")
+            print("  " + r["note"])
+            return 0
+        if sub in ("render", "tries"):
+            rows = P.render(cfg, game, "palette" if sub == "render" else "tries", say=lambda m: print(m, flush=True))
+            bad = [x for x in rows if not x["ok"]]
+            print(f"{len(rows) - len(bad)} rendered, {len(bad)} failed" + ("" if rows else " (nothing was waiting)"))
+            for x in bad[:20]:
+                print(f"  ✗ {x['name']}: {x['error'][:300]}")
+            if sub == "tries" and rows:
+                print("Each try is in Review (Art -> Review & approve, 'recent'): every channel, the version of Filter Forge "
+                      "that rendered it and its licence line in prov.json.")
+            return 0 if not bad else 1
+        if sub == "sheets":
+            r = P.sheets(cfg, game)
+            print(f"{r['thumbnails']} thumbnails ({r['thumbnails_made_now']} made now), {r['sheets']} sheets -> {r['folder']}")
+            print("  rendered by: " + ", ".join(f"{k} ({v})" for k, v in sorted(r["rendered_by"].items())))
+            return 0
+        if sub == "find":
+            pl = P.places(cfg, game)
+            have = P.found(cfg, pl)
+            by: dict = {}
+            for rec in have.values():
+                by[str(rec.get("tool"))] = by.get(str(rec.get("tool")), 0) + 1
+            print(f"{len(have)} filters have a palette render (batch {pl['batch']}): "
+                  + ", ".join(f"{k} {v}" for k, v in sorted(by.items())))
+            tried = P.found(cfg, pl, prefix=pl["try_prefix"])
+            print(f"{len(tried)} filters tried as a full material (batch {pl['try_batch']})")
+            return 0
+        if sub in ("list", "status"):
+            words = " ".join(_positional(rest, ("--game", "--category", "--limit")))
+            v = P.view(cfg, game, words, _opt(rest, "--category") or "", int(_opt(rest, "--limit", "60") or 60))
+            if sub == "status":
+                rows = [r for r in P.view(cfg, game, "", "", 0)["filters"] if r["try"] != "none"]
+                for r in rows:
+                    print(f"  #{r['id']:10s} {r['try']:8s} {r['name'][:40]:40s} {r.get('try_version') or ''}  {r.get('try_job') or ''}")
+                print(f"tries: {v['tries']}")
+                return 0
+            for r in v["filters"]:
+                print(f"  #{r['id']:10s} {r['category'][:18]:18s} {r['name'][:44]:44s} try: {r['try']:8s} {r.get('rendered_by') or ''}")
+            print(f"{len(v['filters'])} shown of {v['filters_total']} matching; {v['rendered']} in the palette")
+            return 0
+        if sub == "try":
+            ids = _positional(rest, ("--game", "--who"))
+            if not ids:
+                print('usage: filter-forge palette try <number> [<number> …] [--who "<name>"] [--again]'); return 2
+            who = _opt(rest, "--who") or os.environ.get("FORGE_IDENTITY") or ""
+            if not who:
+                try:
+                    from .suite import settings
+                    who = settings.identity() or ""
+                except Exception:  # noqa: BLE001
+                    who = ""
+            r = P.try_filters(cfg, game, ids, who, again="--again" in rest)
+            for x in r["queued"]:
+                print(f"  ✓ #{x['id']} {x['filter_name']} -> job {x['job']}")
+            for x in r["skipped"]:
+                print(f"  · #{x['id']}: {x['why']}")
+            for x in r["unknown"]:
+                print(f"  ✗ {x}: not a filter in the palette's index")
+            print(f"queued {len(r['queued'])} try(s) in batch {r['batch']} at priority {r['priority']}: "
+                  "ff_palette.bat tries renders them (or an art worker, after everything else)")
+            return 0 if r["queued"] or not r["unknown"] else 1
+    except P.PaletteError as e:
+        print(f"✗ {e}"); return 1
     return 2
 
 

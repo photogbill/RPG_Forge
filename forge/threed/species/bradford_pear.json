@@ -11,7 +11,7 @@
    38
   ],
   "crown_centre_z": 5.6,
-  "crown_radius": 2.8,
+  "crown_radius": 2.9,
   "crown_half_height": 3.4,
   "crown_floor": 1.8,
   "masses": 18,
@@ -40,7 +40,26 @@
    0.85,
    0.98,
    0.84
-  ]
+  ],
+  "crown_shape": "columnar"
  },
- "_by": "BUILD 98 Part 7, Claude Opus 2026-11-21 (\u25c6 numbers: Fable or William tune them in the Trees tab; every species is shown on one sheet beside its real reference before it is used)"
+ "_by": "BUILD 98 Part 7, Claude Opus 2026-11-21 (◆ numbers: Fable or William tune them in the Trees tab; every species is shown on one sheet beside its real reference before it is used)",
+ "season": {
+  "spring": {
+   "blossom": "white",
+   "blossom_share": 0.9,
+   "leaf_share": 0.25
+  },
+  "autumn": {
+   "sprig_green": [
+    170,
+    52,
+    44
+   ]
+  },
+  "winter": {
+   "bare": true
+  }
+ },
+ "_build99": "BUILD 99 Part 1, Claude Opus 2026-11-23: crown_shape, leaf and seasons (◆ numbers; Fable or William tune them in the Trees tab). Not looked at beside a reference yet: the world queue holds what it grows until it is."
 }

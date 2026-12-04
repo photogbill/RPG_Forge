@@ -95,9 +95,9 @@ def set_setting(cfg: dict, gid: str, on: bool, who: str | None) -> dict:
     return setting(cfg, gid)
 
 
-# ------------------------------------------------------------------------------------------------ concurrence (Opus, 2026-11-20)
-# William, 2026-11-20 23:08-23:10: "Go ahead and add Opus to the approval list, but only if i give concurrence" — asked
-# which he meant, he chose "Opus approvals need my OK". So the game's approvals.json may name assistants under
+# ------------------------------------------------------------------------------------------------ concurrence (2026-11-20)
+# The person may let an assistant approve only with their concurrence ("<assistant>'s approvals need my OK"). So the
+# game's approvals.json may name assistants under
 # "assistants_with_concurrence": they may approve or deliver only while a concurrence the PERSON opened is live.
 # The person opens one with concur.bat (it asks for nothing but a yes); it lasts CONCUR_MINUTES. An assistant must
 # never write the concurrence file itself — that would be signing his OK for him.
@@ -480,6 +480,17 @@ def _pictures_waiting(cfg: dict, gid: str, state) -> list[dict]:
         return []
 
 
+def _is_proof(cfg: dict, gid: str, tid: str) -> bool:
+    """A try whose review note starts 'PROOF ONLY' proved a tool works; it is never for the game, so bulk approval
+    leaves it (2026-11-28: one was approved and delivered by mistake)."""
+    from . import threed
+    try:
+        note = str((threed.load_try(cfg, gid, tid).get("review") or {}).get("note") or "")
+    except Exception:  # noqa: BLE001 — an unreadable try is left to the other checks
+        return False
+    return note.lstrip().upper().startswith("PROOF ONLY")
+
+
 def review_plan(cfg: dict, gid: str, state=None) -> dict:
     """What Approve everything here would do on Review & approve: the 3D models waiting (each held for Deliver after its
     licence check), and the pictures waiting — the newest take for each wanted thing (older takes for the same thing are
@@ -487,8 +498,9 @@ def review_plan(cfg: dict, gid: str, state=None) -> dict:
     tools are not all known commercial-OK is left and said."""
     from . import threed
     r3 = threed.review_list(cfg, gid)
-    models = [x["id"] for x in r3["waiting"] if x.get("commercial_ok")]
-    not_ok = [x["id"] for x in r3["waiting"] if not x.get("commercial_ok")]
+    proofs = [x["id"] for x in r3["waiting"] if _is_proof(cfg, gid, x["id"])]
+    models = [x["id"] for x in r3["waiting"] if x.get("commercial_ok") and x["id"] not in proofs]
+    not_ok = [x["id"] for x in r3["waiting"] if not x.get("commercial_ok") and x["id"] not in proofs]
     pics, older, kits = [], [], []
     seen = set()
     for p in _pictures_waiting(cfg, gid, state):
@@ -515,6 +527,8 @@ def review_plan(cfg: dict, gid: str, state=None) -> dict:
         left.append(f"{len(older)} older take{'' if len(older) == 1 else 's'} of the same wanted things {'is' if len(older) == 1 else 'are'} left — not chosen.")
     if kits:
         left.append(f"{len(kits)} kit{'' if len(kits) == 1 else 's'} {'needs its' if len(kits) == 1 else 'need their'} table checked — left as {'it is' if len(kits) == 1 else 'they are'}.")
+    if proofs:
+        left.append(f"{len(proofs)} marked PROOF ONLY (a test of a tool, not for the game) — left: " + ", ".join(proofs))
     if not_ok:
         left.append(f"{len(not_ok)} model{'' if len(not_ok) == 1 else 's'} made with a tool not known commercial-OK — left.")
     total = len(models) + len(pics)

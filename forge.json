@@ -50,11 +50,12 @@
     "timeout_sec": 1800,
     "poll_sec": 1.0,
     "default_workflow": "txt2img_sdxl",
-    "default_checkpoint": "sd_xl_base_1.0.safetensors",
+    "default_checkpoint": "ArtUniverseSDXL_v8.safetensors",
     "flux2": {
       "text_encoder": "qwen_3_4b.safetensors",
       "vae": "flux2-vae.safetensors",
-      "text_encoder_9b": "qwen_3_8b_fp8mixed.safetensors"
+      "text_encoder_9b": "qwen_3_8b_fp8mixed.safetensors",
+      "steps": 19
     },
     "flux1": {
       "clip_l": "clip_l.safetensors",
@@ -69,7 +70,8 @@
   },
   "worker": {
     "poll_sec": 2.0,
-    "gpu": false
+    "gpu": false,
+    "pictures_per_3d": 10
   },
   "defaults": {
     "palette": "resurrect-64",

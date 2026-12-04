@@ -471,4 +471,27 @@ def licence_report(cfg: dict, game: str) -> str:
         for cond in licence_conditions(cfg, a.get("licences") or []):
             lines.append(f"- ⚠ **condition:** {cond}")
         lines.append("")
+    lines += outside_tool_lines()                       # BUILD 116: the outside tools' own licence records
     return "\n".join(lines) + "\n"
+
+
+def outside_tool_lines(root: Path | None = None) -> list[str]:
+    """The licence record of every outside tool on file in models/licences.json (Filter Forge's, for one): what its
+    results may be used for, and on whose word. These lines are what each result's prov.json carries."""
+    f = Path(root or cfgmod.ROOT) / "models" / "licences.json"
+    try:
+        table = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    rows = [(k, r) for k, r in table.items() if isinstance(r, dict) and r.get("kind") == "outside tool"]
+    if not rows:
+        return []
+    out = ["## Outside tools on file", "", "Each result an outside tool makes carries this line in its prov.json.", ""]
+    for k, r in sorted(rows):
+        cover = f" (covers every {r.get('tool') or k} {r['covers_major']}.x)" if r.get("covers_major") else ""
+        out.append(f"- **{k}**{cover} — {r.get('license')} — commercial OK: {r.get('commercial_ok')}")
+        if r.get("licence_condition"):
+            out.append(f"  - ⚠ condition: {r['licence_condition']}")
+        if r.get("checked"):
+            out.append(f"  - recorded: {r['checked']}")
+    return out + [""]

@@ -25,6 +25,7 @@ import json
 import math
 import os
 import random
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -40,8 +41,78 @@ STRUCTURE_FAMILIES = ("boundary",)
 
 
 # ------------------------------------------------------------------------------------------------ the kit
+# BUILD 99 part 2.3: rows and hedges are made one plant at a time. A row of arborvitae as one model ran the card out of
+# memory three times (a long thing covered in fine foliage), and a row made whole is the same three shrubs everywhere it
+# stands. One shrub, set down along the line with small turns and sizes, is better for the game and fits the card.
+ROW_ID = re.compile(r"_(row|hedge|hedgerow)$")
+ROW_WORDS = re.compile(r"\b(row of|hedge\b|hedgerow)", re.IGNORECASE)
+NUMBERS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "a few": 3, "several": 4}
+
+
+def is_row(v: dict) -> bool:
+    """A kit thing that is a row or hedge of plants (not one asked for whole: "whole_row": true)."""
+    if v.get("whole_row") or v.get("model"):
+        return False
+    return bool(ROW_ID.search(str(v.get("id") or ""))) or bool(ROW_WORDS.search(str(v.get("words") or "")))
+
+
+def one_words(words: str) -> tuple[str, int]:
+    """A row's words for one of its plants, and how many plants the row was ("A single row of three tall narrow green
+    arborvitae shrubs planted close as a privacy screen, ..." -> "A single tall narrow green arborvitae shrub, ...", 3)."""
+    n = 3
+    m = re.search(r"\b(?:row|hedge) of (two|three|four|five|six|seven|eight|a few|several|\d+)\b", words, re.IGNORECASE)
+    if m:
+        w = m.group(1).lower()
+        n = int(w) if w.isdigit() else NUMBERS.get(w, 3)
+    out = re.sub(r"\b(?:a\s+)?(?:single\s+)?(?:row|hedge) of (?:two|three|four|five|six|seven|eight|a few|several|\d+)\s+",
+                 "a single ", words, flags=re.IGNORECASE)
+    out = re.sub(r"\b(shrubs|bushes|trees|plants|conifers|evergreens)\b",
+                 lambda k: {"shrubs": "shrub", "bushes": "bush", "trees": "tree", "plants": "plant", "conifers": "conifer",
+                            "evergreens": "evergreen"}[k.group(1).lower()], out, count=1, flags=re.IGNORECASE)
+    out = re.sub(r"\s*planted close as a (privacy )?screen", "", out, flags=re.IGNORECASE)
+    out = re.sub(r",?\s*one browned a little on its lower side", ", browned a little on its lower side", out)
+    out = re.sub(r"\bat their feet\b", "at its foot", out)
+    out = re.sub(r"(^|[.!?]\s+)a single", lambda k: k.group(1) + "A single", out)
+    return out, n
+
+
+def single_of(v: dict) -> dict:
+    """The one plant a row is made of, as a kit thing of its own (`<base>_one`), repeated by the dresser along the line."""
+    words, n = one_words(str(v.get("one_words") or v.get("words") or ""))
+    if v.get("one_words"):
+        words = str(v["one_words"])
+    base = ROW_ID.sub("", str(v["id"]))
+    w, d = (float(x) for x in (v.get("box_m") or [1.0, 1.0])[:2])
+    one_w = max(round(w / max(n, 1), 2), min(w, d))
+    size = dict(v.get("real_size_m") or {})
+    if size.get("width"):
+        size["width"] = round(float(size["width"]) / max(n, 1), 2)
+    out = {**{k: val for k, val in v.items() if k not in ("id", "words", "box_m", "real_size_m", "one_words")},
+           "id": f"{base}_one", "words": words, "box_m": [one_w, max(d, one_w)], "real_size_m": size or {"width": one_w},
+           "jitter": v.get("jitter") or {"turn": 180, "scale": [0.86, 1.12]}, "one_of": v["id"],
+           "note": (str(v.get("note") or "") + f" One plant of {v['id']} (BUILD 99: rows are made a plant at a time).").strip()}
+    if isinstance(v.get("one_as"), dict):                  # e.g. {"kind": "tree", "species": "arborvitae"}: grown by rule
+        out.update(v["one_as"])
+        out.pop("one_as", None)
+    return out
+
+
 def load_kit(path) -> dict:
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    """A town's kit, with every row or hedge given as the one plant it is made of (BUILD 99)."""
+    kit = json.loads(Path(path).read_text(encoding="utf-8"))
+    vs, seen = [], set()
+    for v in kit.get("variants") or []:
+        if is_row(v):
+            one = single_of(v)
+            if one["id"] not in seen:
+                vs.append(one)
+                seen.add(one["id"])
+            continue
+        if v.get("id") not in seen:
+            vs.append(v)
+            seen.add(v.get("id"))
+    kit["variants"] = vs
+    return kit
 
 
 def model_id(v: dict) -> str:
@@ -184,6 +255,10 @@ class Dresser:
             return False
         self.board.take(m)
         n = len(self.items) + 1
+        jit = v.get("jitter") or {}                         # BUILD 99: no two neighbours of a repeated plant alike
+        if jit.get("turn"):
+            turn = float(turn) + rng.uniform(-float(jit["turn"]), float(jit["turn"]))
+        scale = round(rng.uniform(*jit["scale"]), 3) if jit.get("scale") else None
         self.items.append({"id": f"dz_{n:03d}_{v['id']}", "kind": "vehicle" if v.get("kind") == "vehicle" else
                            ("tree" if v.get("kind") == "tree" else "prop"), "model": model_id(v),
                            "at": [round(float(at[0]), 2), round(float(at[1]), 2)], "turn": round(float(turn) % 360, 1),
@@ -191,7 +266,7 @@ class Dresser:
                            "label": v["id"].replace("_", " "),
                            **({"species": v["species"], "seed": v.get("seed"), "crown_m": v.get("crown_m")}
                               if v.get("kind") == "tree" else {}),
-                           "by": "dresser", **({"why": why} if why else {})})
+                           "by": "dresser", **({"why": why} if why else {}), **({"scale": scale} if scale else {})})
         self.placed_models.append((model_id(v), (float(at[0]), float(at[1]))))
         return True
 

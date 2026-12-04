@@ -504,7 +504,7 @@ def main():
     gl = bpy.data.objects.get("kit_ground")
     if gl:
         bpy.data.objects.remove(gl, do_unlink=True)
-    bpy.ops.export_scene.gltf(filepath=os.path.join(out, f"{name}.glb"), export_format="GLB", export_apply=True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(out, f"{name}.glb"), export_format="GLB", export_apply=True, export_draco_mesh_compression_enable=False)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, f"{name}.blend"))
     with open(os.path.join(out, "house.json"), "w", encoding="utf-8") as f:
         json.dump(info, f, indent=1)

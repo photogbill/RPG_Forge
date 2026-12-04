@@ -324,6 +324,18 @@ def zones(place: dict, rules: dict, sizes: dict | None = None) -> dict:
         for r in b["rooms"] or []:
             Z[g.rect(r)] = Z_SHOP if b["id"] in open_rooms else Z_INTERIOR
             lot[g.rect(r)] = i
+    # BUILD 100: rooms the rules give (a building's inside cut into zones — the Academy's foyer, classrooms, hall and
+    # office; a room the plan has no building for). Each is its own zone, measured by its kind's interior target.
+    for r in prules.get("rooms") or []:
+        if not isinstance(r, dict) or not r.get("rect"):
+            continue
+        x, y, w, h = (float(v) for v in r["rect"])
+        m = g.rect([x, y, w, h])
+        blds.append({"id": str(r.get("id") or f"room_{len(blds)}"), "thing": {}, "pts": [], "centre": (x + w / 2, y + h / 2),
+                     "w": w, "h": h, "turn": 0.0, "kind": str(r.get("kind") or "home"), "front": None, "facing": None,
+                     "rooms": None, "room_of": r.get("in")})
+        Z[m] = Z_INTERIOR
+        lot[m] = len(blds) - 1
     # what William fixed: whole lots (his yard), or rectangles
     excl = np.zeros(g.X.shape, bool)
     for bid in prules.get("exclude_lots") or []:
@@ -342,9 +354,14 @@ def things_of(place: dict, extra: list | None, sizes: dict, rules: dict, interio
     """Every placed small thing (not buildings), with its box. `extra` is the dresser's output; `interior_items` the
     plan's own small-things list (the look's dressing)."""
     out = []
+    state = str((place_rules(rules, str(place.get("id") or "")) or {}).get("measure_state") or "")
     for src, items in (("plan", place.get("things") or []), ("dresser", extra or []), ("look", interior_items or [])):
         for t in items:
             if not isinstance(t, dict) or str(t.get("kind")) == "building" or t.get("plan_built"):
+                continue
+            # BUILD 100: a thing of some states only (Bill's house: peace_a, peace_b, peace_c) is measured in the place's
+            # measure_state; alternates standing on the same spot are never counted twice
+            if state and isinstance(t.get("states"), list) and t["states"] and state not in t["states"]:
                 continue
             at = t.get("at")
             if not (isinstance(at, (list, tuple)) and len(at) >= 2):
@@ -356,7 +373,7 @@ def things_of(place: dict, extra: list | None, sizes: dict, rules: dict, interio
                         "kind": str(t.get("kind") or "prop"), "at": (float(at[0]), float(at[1])), "w": w, "d": d,
                         "turn": float(t.get("turn") or 0), "src": src, "by": t.get("by") or src,
                         "label": t.get("label") or t.get("family") or t.get("kind"), "crowd": bool(t.get("crowd")),
-                        "family": t.get("family")})
+                        "family": t.get("family"), "wall_high": bool(t.get("z") and float(t.get("z") or 0) > 0.9)})
     return out
 
 
@@ -378,6 +395,25 @@ def occupied_mask(g: Grid, things: list[dict]) -> np.ndarray:
     return m
 
 
+def furniture_mask(place: dict, g: Grid, Z: np.ndarray) -> np.ndarray:
+    """Plan-built solids standing inside rooms (no taller than a person can reach over, not a wall's stub): booths,
+    counters, beds, shelves. BUILD 100."""
+    m = np.zeros(g.X.shape, bool)
+    inside = Z == Z_INTERIOR
+    if not inside.any():
+        return m
+    for s_ in place.get("solids") or []:
+        if not isinstance(s_, dict) or not isinstance(s_.get("rect"), (list, tuple)) or len(s_["rect"]) != 4:
+            continue
+        if str(s_.get("mat") or "") in ("cut", "roof") or s_.get("top") == "cut":
+            continue
+        if s_.get("h") is None or float(s_["h"]) > 2.4:
+            continue
+        r = g.rect(s_["rect"]) & inside
+        m |= r
+    return m
+
+
 # ------------------------------------------------------------------------------------------------ check 7
 def check_dressing(place: dict, extra: list | None, rules: dict, sizes: dict | None = None,
                    interior_items: list | None = None, zz: dict | None = None) -> dict:
@@ -389,13 +425,18 @@ def check_dressing(place: dict, extra: list | None, rules: dict, sizes: dict | N
     area_cell = g.cell * g.cell
     occ = occupied_mask(g, things)
     # fences, walls and hedges bound a yard but are not its dressing: they are not counted toward a density
-    counted = [t for t in things if not is_structure(t, rules) and t.get("family") != "boundary"]
+    # BUILD 100: indoors nothing is a fence — a 'drawer wall' or a 'rifle wall' is furniture and counts
+    def _indoors(t):
+        c = _cell_of(g, t["at"])
+        return bool(c) and int(Z[c]) == Z_INTERIOR
+    counted = [t for t in things if (_indoors(t) or not is_structure(t, rules)) and t.get("family") != "boundary"]
     zone_of = []
     for t in counted:
         c = _cell_of(g, t["at"])
         zone_of.append((int(Z[c]), int(lot[c])) if c else (Z_OUT, -1))
-    # walls and buildings bound the emptiness of a yard; the road does not
-    solid = occ | (Z == Z_BUILDING)
+    # walls and buildings bound the emptiness of a yard; the road does not. BUILD 100: indoors, the furniture the plan
+    # builds as solids (a booth, a counter, a bed) bounds a room's emptiness too; it is not counted as a thing.
+    solid = occ | (Z == Z_BUILDING) | furniture_mask(place, g, Z)
     zrows = []
     flags = []
     # every zone instance: (kind, lot)
@@ -461,7 +502,7 @@ def check_dressing(place: dict, extra: list | None, rules: dict, sizes: dict | N
     pr = float(rules.get("porch_reach_m", 3.0))
     tp = targets.get("porch") or {"each": [2, 4]}
     for b in blds:
-        if b["kind"] != "home":
+        if b["kind"] != "home" or b.get("room_of") is not None or not b.get("pts"):
             continue
         if b["id"] in (place_rules(rules, zz["place"]).get("exclude_lots") or []):
             continue

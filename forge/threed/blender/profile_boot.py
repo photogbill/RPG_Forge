@@ -31,7 +31,18 @@ def _args():
     return opts, rest
 
 
+def _extra_site():
+    """Packages Blender's own Python lacks (e.g. Pillow for the forge's checks), kept on the forge's drive in
+    <forge>/local/blender_site, never in Blender's install or a user folder. Added to the path only if it exists."""
+    site = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "local", "blender_site")
+    site = os.path.normpath(site)
+    if os.path.isdir(site) and site not in sys.path:
+        sys.path.insert(0, site)
+    return site
+
+
 def main():
+    _extra_site()
     import addon_utils
     import bpy
     opts, rest = _args()

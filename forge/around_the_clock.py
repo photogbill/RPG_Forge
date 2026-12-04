@@ -54,6 +54,7 @@ COMFY_SLOW_AFTER = 3
 BACKOFF_FIRST = 30           # the world queue stopped by itself: start it again after 30 s, then 1, 2, 4 … minutes
 BACKOFF_MAX = 900
 CRASH_WINDOW = 3600
+PUT_IN_STALE = 2 * 3600          # BUILD 105: a put-in older than this is over (its window was closed)
 CRASH_ALARM = 5              # this many stops within CRASH_WINDOW: said loudly
 REDO_AFTER = 20 * 3600       # at start, a redo when the last was longer ago than this
 REDO_MIN_GAP = 6 * 3600      # the scheduled redo is skipped when one ran this recently
@@ -134,9 +135,15 @@ class Machine:
         PUT_IN before it asks the queue to stop and renames it PUT_IN.done when it has finished: its Stop is a pause."""
         for n, going in (("PUT_IN", True), ("PUT_IN.done", False)):
             try:
-                return (self.wd / n).stat().st_mtime, going
+                t = (self.wd / n).stat().st_mtime
             except OSError:
-                pass
+                continue
+            # BUILD 105: a put-in whose window was closed before it finished never renames PUT_IN, and the launcher
+            # waited on it for ever (23-24 Nov: 22 hours idle). A put-in takes minutes; one older than PUT_IN_STALE
+            # is over, whatever the file says.
+            if going and time.time() - t > PUT_IN_STALE:
+                return t, False
+            return t, going
         return 0.0, False
 
     def clear_old_stop(self) -> None:
@@ -298,6 +305,8 @@ class Clock:
 
     # -------------------------------------------------------------------------------------------- 1. ComfyUI
     def _comfy(self, now: float) -> None:
+        if self._paused():
+            return                                          # BUILD 99: paused for William's games — ComfyUI is left alone
         first = not self.comfy_checked
         self.comfy_checked = True
         if self.m.comfy_up():
@@ -353,6 +362,13 @@ class Clock:
     def _put_in_going(self) -> bool:
         return bool(getattr(self.m, "put_in_marks", lambda: (0.0, False))()[1])
 
+    def _paused(self) -> bool:
+        """BUILD 99: pause_art.bat — William is using the card (a game): the launcher waits, it does not stop or restart."""
+        try:
+            return (self.m.wd / "PAUSED").exists()
+        except Exception:  # noqa: BLE001
+            return False
+
     def _queue(self, now: float) -> str | None:
         if self.proc is not None:
             rc = self.proc.poll()
@@ -360,6 +376,11 @@ class Clock:
                 self.step = "the world queue is running"
                 return None
             self.proc = None
+            if self._paused():
+                self.step = "paused by William (resume_art.bat carries on)"
+                self.say("The art is paused (pause_art.bat): the world queue finished its thing and stopped, the card is "
+                         "free. The launcher waits — resume_art.bat carries on where it left off.")
+                return None
             if self.m.stop_marks() > self.queue_started_at - 1 and not self._stop_asked(self.queue_started_at):
                 # BUILD 84: stopped for a put-in (put_in_waiting_changes.bat) — not a crash, not a Stop: wait, then go on
                 self.step = "waiting while changes are put in (put_in_waiting_changes.bat)"
@@ -381,6 +402,11 @@ class Clock:
                          f"the launcher keeps trying every {words_for(BACKOFF_MAX)}.")
             return None
         qs = self.m.queue_state() or {}
+        if not qs.get("running") and self._paused():
+            self.watching = False
+            self.once("pause", "The art is paused (pause_art.bat). Waiting for resume_art.bat.")
+            self.step = "paused by William (resume_art.bat carries on)"
+            return None
         if not qs.get("running") and self._put_in_going():
             self.step = "waiting while changes are put in (put_in_waiting_changes.bat)"
             return None

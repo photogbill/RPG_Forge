@@ -86,7 +86,11 @@ AREAS: list[dict] = [
         _t("quests", "Quests", "quests", ("adapter",)),
         _t("voices", "Voice sheets", "voices", ("adapter",)),
         _t("find", "Find & replace", "find", ("adapter", "places")),
-        _t("overview", "Overview", "overview", ("adapter",))]},
+        _t("overview", "Overview", "overview", ("adapter",)),
+        _t("storycheck", "Checks", "storycheck", ("adapter",),                 # BUILD 131 Part 5
+           holds="pacing along each path, side quests that open nothing, the lock, people across the eras"),
+        _t("notesin", "Notes", "notesin", ("game",),                           # BUILD 131 Part 4
+           holds="your notes and exported chats, sorted into canon, a later game, or not used")]},
     {"id": "music", "icon": "♪", "name": "Music", "color": "#c58cff", "tabs": [
         _t("needed", "Needed", "music", ("adapter", "music_slots"), mtab="board"),
         _t("singers", "Singers", "music", ("adapter", "music_dir"), mtab="profiles"),
@@ -100,7 +104,13 @@ AREAS: list[dict] = [
         _t("floorplans", "Floor plans", "floorplans", ("adapter",),
            holds="layouts made from each town's sheet: four candidates side by side, paint on the grid, approve into the game"),
         _t("provide", "User Needs To Provide Image", "provide", ("game",),
-           holds="pictures the forge can't make well — each says why and what would help; drop the file on its card")]},
+           holds="pictures the forge can't make well — each says why and what would help; drop the file on its card"),
+        _t("ffpalette", "Filter Forge palette", "ffpalette", ("game",),           # BUILD 116: the palette, tick to try
+           holds="one small render of every Filter Forge texture filter, by category, with a search box; tick one to try it "
+                 "as a full material (every channel) — it arrives in Review with its version and licence line"),
+        _t("polish", "Polish", "polish", ("game",),                               # BUILD 108: the polish list
+           holds="every found model, rule-built thing and stand-in the game shows today — the 10% our own art replaces "
+                 "last; a priority and \"keep the found one\" per line")]},
     {"id": "characters", "icon": "☺", "name": "Characters", "color": "#e98aa8", "tabs": [
         _t("profiles", "Profiles", "profiles", ("adapter", "profiles"),          # BUILD 42: the cast as editable pages
            holds="every character on one page you edit in place — arms up close, at range and other, coloured by how each is known; "
@@ -140,6 +150,19 @@ AREAS: list[dict] = [
                  "what to do and the marks; where each has got to (needed, filmed, turned into motion, in the game)"),
         _t("howto", "How to film", "mocap", (), mc="howto",
            holds="the camera, lens, distance and settings that make footage the motion tools can read; the clap, the still start")]},
+    {"id": "desk", "icon": "🪑", "name": "Desk", "color": "#7ab8ff", "tabs": [   # BUILD 112: another assistant at the desk
+        _t("proposals", "Code proposals", "desk", ("game",), dk="proposals",       # (named for the game's seat: desk/seats.json)
+           holds="code and data the seat handed in for consideration: new, being read, decided — each opens beside the files it would change"),
+        _t("findings", "Findings", "desk", ("game",), dk="findings",
+           holds="what the seat found in a read-through (gap, contradiction, fault, idea), with file and line; confirmed / not a problem / already known; a scoreboard per kind of ask"),
+        _t("pictures", "Picture requests", "desk", ("game",), dk="pictures",
+           holds="pictures asked of the seat, the downloads waiting in its inbox paired with their requests, what came back"),
+        _t("asks", "Read-throughs", "desk", ("game",), dk="asks",
+           holds="what the seat was asked to read and look for; Copy the ask with its files, paste the answer back"),
+        _t("mayread", "What it may read", "desk", ("game",), dk="mayread",
+           holds="the seat's list of what it may read and what it never may; only the owner changes it"),
+        _t("reads", "What it read", "desk", ("game",), dk="reads",
+           holds="every file the seat read — what left this computer — and every refusal")]},
     {"id": "workshop", "icon": "⚗", "name": "Workshop", "color": "#8fd0c0", "tabs": [
         _t("library", "Prompt library", "library"),
         _t("bakeoffs", "Bake-offs", "bakeoffs"),

@@ -12,6 +12,14 @@ from forge.night3b import ffdriver as ff
 from forge.ops import lighting
 from test_scene import ctx_with
 
+
+@pytest.fixture(autouse=True)
+def _no_installed_filter_forge(monkeypatch):
+    """These tests describe the driver with a renderer that is configured, missing or faked. Since the driver takes the
+    newest installed renderer from forge/tools/registry.json as well (BUILD 116), a PC with Filter Forge really installed
+    would answer with it instead; the registry is shut out here. test_build116_f1_ffpalette.py tests the registry."""
+    monkeypatch.setattr(ff, "_registry_paths", lambda: [])
+
 FFXML = """<?xml version="1.0" encoding="utf-8"?>
 <Filter>
  <Components>

@@ -221,3 +221,12 @@ def test_the_same_song_in_a_sheet_and_its_own_file_is_not_a_reused_title():
     a = sr.song("Four Syllables", VOCAL_STYLE, VOCAL_LYRICS, instrumental=False, source="sheet.json #9")
     b = sr.song("Four Syllables", VOCAL_STYLE, VOCAL_LYRICS, instrumental=False, source="Calliope_Songs/Four_Syllables.md")
     assert "title reused" not in checks(sr.review_all([a, b])[0])
+
+def test_a_no_female_vocals_item_does_not_make_the_voice_female():
+    """A profile that lists "no female vocals" as its own delivery item is a male voice, not a female one."""
+    from forge import song_review as sr
+    p = {"voice": {"type": {"value": "male Heldentenor"},
+                   "delivery": {"value": ["male vocals only", "no female vocals", "lead: operatic Heldentenor"]}}}
+    assert sr.voice_of(p)["female"] is False
+    q = {"voice": {"type": {"value": "bright comic mezzo belt"}, "delivery": {"value": ["no male vocals"]}}}
+    assert sr.voice_of(q)["female"] is True

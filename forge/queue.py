@@ -283,7 +283,62 @@ def _prune(cfg) -> None:
         log.warning("pruning out/_comfy failed (the worker carries on): %s", e)
 
 
-def run_worker(queue: Queue, handlers, ctx, gpu: bool, once: bool = False, poll_sec: float = 2.0, cfg=None) -> int:
+# ---------------------------------------------------------------------------------------------------- taking turns
+# The owner, 2026-11-29: ten pictures, then one 3D thing, and so on until the pictures are done, so the pictures clear
+# first and the 3D line has the card mostly to itself. forge.json worker.pictures_per_3d (0 or absent: off).
+# The world queue already waits before a new thing while an art job is in running/ (threed/world.py machine_busy), so the
+# turn is taken from this side only: after N card jobs the worker stops claiming until the world queue is seen making a
+# thing, claims its next job (which holds the queue back from the thing after), and starts it when that thing is done.
+TURN_START_WAIT_SEC = 180          # how long the world queue gets to take its thing up once the pictures stop
+TURN_MAX_WAIT_SEC = 90 * 60        # the longest the pictures wait for one thing
+
+
+def _world_now(cfg) -> dict:
+    """The world queue's heartbeat for the game in hand; {} when it is not running or cannot be read."""
+    try:
+        from . import config as cfgmod
+        from .threed import world
+        st = world.launcher_state(cfg, cfgmod.default_game(cfg))
+        return st if st.get("running") else {}
+    except Exception:  # noqa: BLE001 - no world queue to take turns with is not a fault of the pictures
+        return {}
+
+
+def _world_making(st: dict) -> str:
+    """The id of the thing the world queue is making now; '' when it is waiting, stopped or not there."""
+    step = str((st or {}).get("step") or "")
+    if not st or not st.get("item") or step.startswith(("waiting", "stopped")):
+        return ""
+    return str(st["item"])
+
+
+def _turn_start(cfg, read=None, sleep=time.sleep, clock=time.time, limit: float = TURN_START_WAIT_SEC) -> str:
+    """The pictures have stopped: wait until the world queue has a thing in hand. Returns its id ('' = none came)."""
+    read = read or _world_now
+    t0 = clock()
+    while clock() - t0 < limit:
+        st = read(cfg)
+        if not st or "list to grow" in str(st.get("step") or ""):
+            return ""
+        item = _world_making(st)
+        if item:
+            return item
+        sleep(2.0)
+    return ""
+
+
+def _turn_end(cfg, item: str, read=None, sleep=time.sleep, clock=time.time, limit: float = TURN_MAX_WAIT_SEC) -> float:
+    """Wait until the world queue has finished `item` (or is gone, or `limit` has passed). Returns the seconds waited."""
+    read = read or _world_now
+    t0 = clock()
+    while clock() - t0 < limit and _world_making(read(cfg)) == item:
+        sleep(2.0)
+    return clock() - t0
+
+
+
+def run_worker(queue: Queue, handlers, ctx, gpu: bool, once: bool = False, poll_sec: float = 2.0, cfg=None,
+               skip_types: tuple = ()) -> int:
     """Claim and run jobs until the queue is empty (`once`) or forever. Returns jobs run.
 
     `handlers` maps job type → callable(job, ctx, out_dir) -> result dict, or is a callable returning
@@ -303,6 +358,9 @@ def run_worker(queue: Queue, handlers, ctx, gpu: bool, once: bool = False, poll_
         t = job.get("type")
         if t not in hmap:
             return False
+        # a worker told to leave some job types alone (e.g. --skip ff_ : a pictures worker beside the Filter Forge one)
+        if skip_types and any(str(t).startswith(str(x)) for x in skip_types):
+            return False
         if schema.needs_gpu(job) and not gpu:
             return False
         if job.get("tombstone"):
@@ -313,6 +371,11 @@ def run_worker(queue: Queue, handlers, ctx, gpu: bool, once: bool = False, poll_
     idle_logged = False
     last_guard = 0.0
     last_prune = time.time()
+    try:
+        turn = int(((cfg or {}).get("worker") or {}).get("pictures_per_3d") or 0) if gpu else 0
+    except (TypeError, ValueError):
+        turn = 0
+    since_turn = 0
     while True:
         if cfg is not None and time.time() - last_guard >= GUARD_EVERY_SEC:
             _guard(cfg)
@@ -321,7 +384,17 @@ def run_worker(queue: Queue, handlers, ctx, gpu: bool, once: bool = False, poll_
             _prune(cfg)
             last_prune = time.time()
         hmap = current()
+        thing = ""
+        if turn and since_turn >= turn:
+            since_turn = 0
+            if queue.pending():
+                thing = _turn_start(cfg)
+                if thing:
+                    log.info("%d pictures made - the 3D line's turn: %s", turn, thing)
         claimed = queue.claim(accept)
+        if thing:
+            waited = _turn_end(cfg, thing)
+            log.info("the 3D line finished %s (%.0f min) - the pictures go on", thing, waited / 60)
         if claimed is None:
             if once:
                 return ran
@@ -348,3 +421,7 @@ def run_worker(queue: Queue, handlers, ctx, gpu: bool, once: bool = False, poll_
                 continue
             queue.finish(job_id, error=f"{type(e).__name__}: {e}", tb=traceback.format_exc())
         ran += 1
+        try:
+            since_turn += 1 if schema.needs_gpu(job) else 0
+        except Exception:  # noqa: BLE001
+            pass

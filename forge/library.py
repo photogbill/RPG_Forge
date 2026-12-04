@@ -29,7 +29,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 UA = {"User-Agent": "RPG-Forge library (offline game dev suite)"}
 ALLOWED = ("cc0", "fab standard", "royalty-free", "royalty free", "william's own", "mit", "cc-by 4.0", "cc-by-4.0")
-REFUSED = ("non-commercial", "noncommercial", "nc-", "-nc", "by permission", "editorial", "personal use")
+REFUSED = ("non-commercial", "noncommercial", "nc-", "-nc", "by permission", "editorial", "personal use",
+           "-nd", "nd-", "noderiv", "no deriv", "no changes", "no modification", "do not modify")   # no changes allowed: cut
 
 
 class LibraryError(Exception):
@@ -67,7 +68,7 @@ def licence_ok(line: str) -> tuple[bool, str]:
         return False, f"refused: {line!r} is not allowed in a game we sell (BUILD_RULES)"
     if any(a in s for a in ALLOWED):
         return True, ""
-    return False, f"refused: {line!r} is not on the allowed list ({', '.join(ALLOWED)}); ask William"
+    return False, f"refused: {line!r} is not on the allowed list ({', '.join(ALLOWED)}); cut: we keep only licences we know allow a sold game"
 
 
 def search(words: str, kind: str = "", cfg=None) -> list[dict]:

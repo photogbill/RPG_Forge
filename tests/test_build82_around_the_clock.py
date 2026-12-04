@@ -444,13 +444,22 @@ def test_the_redo_puts_back_what_can_go_and_writes_its_report(tmp_path, no_appro
 
 def test_three_times_put_back_and_still_not_past_goes_to_needs_better_words(tmp_path, no_approvals):
     cfg = _cfg(tmp_path, ENTRIES[:1])
-    for day in range(3):
-        world.write_state(cfg, "g1", "crate", {"state": "failed", "error": "the same miss"})
+    # BUILD 99 (2026-11-23): a thing that failed twice running for the same reason is not put back again — it was so for
+    # holds, not for failures, and a row of shrubs lost 47 minutes failing the same way three times. Different reasons
+    # are put back until the third time, as before.
+    for day, miss in enumerate(("the first miss", "another miss", "a third miss")):
+        world.write_state(cfg, "g1", "crate", {"state": "failed", "error": miss})
         r = redo.do(cfg, "g1", now=datetime(2026, 11, 20 + day, 5, 0))
         assert r["again"] == ["crate"]
     world.write_state(cfg, "g1", "crate", {"state": "failed", "error": "the same miss"})
     r = redo.do(cfg, "g1", now=datetime(2026, 11, 23, 5, 0))
     assert r["again"] == [] and r["tired"][0]["id"] == "crate"
+    cfg2 = _cfg(tmp_path / "twice", ENTRIES[:1])
+    world.write_state(cfg2, "g1", "crate", {"state": "failed", "error": "the same miss"})
+    assert redo.do(cfg2, "g1", now=datetime(2026, 11, 20, 5, 0))["again"] == ["crate"]
+    world.write_state(cfg2, "g1", "crate", {"state": "failed", "error": "the same miss"})
+    r2 = redo.do(cfg2, "g1", now=datetime(2026, 11, 21, 5, 0))
+    assert r2["again"] == [] and r2["tired"][0]["twice"]
     assert world.read_state(cfg, "g1", "crate")["state"] == "failed"
     nb = (world.world_dir(cfg, "g1") / "NEEDS_BETTER_WORDS.md").read_text(encoding="utf-8")
     assert "| crate |" in nb and "the same miss" in nb

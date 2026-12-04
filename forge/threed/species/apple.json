@@ -1,6 +1,6 @@
 {
  "name": "apple",
- "about": "An old backyard apple tree (\u2726 William's list): a short leaning trunk with rough grey-brown bark, low wide limbs, a rounded spreading crown of oval leaves.",
+ "about": "An old backyard apple tree (✦ William's list): a short leaning trunk with rough grey-brown bark, low wide limbs, a rounded spreading crown of oval leaves.",
  "numbers": {
   "height": 5.2,
   "trunk_radius": 0.18,
@@ -40,7 +40,41 @@
    0.95,
    1.02,
    0.9
-  ]
+  ],
+  "crown_shape": "round_spreading",
+  "air": 0.5
  },
- "_by": "BUILD 98 Part 7, Claude Opus 2026-11-21 (\u25c6 numbers: Fable or William tune them in the Trees tab; every species is shown on one sheet beside its real reference before it is used)"
+ "_by": "BUILD 98 Part 7, Claude Opus 2026-11-21 (◆ numbers: Fable or William tune them in the Trees tab; every species is shown on one sheet beside its real reference before it is used)",
+ "season": {
+  "spring": {
+   "blossom": "pink",
+   "blossom_share": 0.7,
+   "leaf_share": 0.5
+  },
+  "summer": {
+   "fruit": [
+    176,
+    38,
+    30
+   ],
+   "fruit_share": 0.45
+  },
+  "autumn": {
+   "fruit": [
+    190,
+    40,
+    28
+   ],
+   "fruit_share": 0.7,
+   "sprig_green": [
+    150,
+    140,
+    60
+   ]
+  },
+  "winter": {
+   "bare": true
+  }
+ },
+ "_build99": "BUILD 99 Part 1, Claude Opus 2026-11-23: crown_shape, leaf and seasons (◆ numbers; Fable or William tune them in the Trees tab). Not looked at beside a reference yet: the world queue holds what it grows until it is."
 }

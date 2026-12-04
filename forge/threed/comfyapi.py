@@ -85,7 +85,9 @@ def run(url: str, prompt: dict, timeout_sec: int, poll: float = 2.0, on_wait=Non
     """Send one request and wait for it. Returns the history entry; raises with ComfyUI's own words on failure,
     TimeoutError (after interrupting it and clearing its queue) when it takes longer than timeout_sec.
     `on_wait()` is called while waiting (the card lock's heartbeat)."""
-    res = post(url, "/prompt", {"prompt": prompt, "client_id": uuid.uuid4().hex})
+    # BUILD 105: ComfyUI answers /prompt only after it has checked the whole request; just after it starts (models
+    # loading, RAM-pressure cache) that took over 60 s, the post gave up while ComfyUI went on with the job (24 Nov)
+    res = post(url, "/prompt", {"prompt": prompt, "client_id": uuid.uuid4().hex}, timeout=600.0)
     if "prompt_id" not in res:
         raise RuntimeError("ComfyUI would not take the request: " + json.dumps(res, ensure_ascii=False)[:6000])
     pid = res["prompt_id"]
