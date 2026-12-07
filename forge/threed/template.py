@@ -134,8 +134,42 @@ def prune(api: dict, keep: str) -> dict:
     return {i: n for i, n in api.items() if i in want}
 
 
+TEXTURE_CONDITIONING = ("shape", "upsample")    # below 1024: whose conditioning the texture stage reads (BUILD 142)
+
+
+def skip_upsample(api: dict, keep_conditioning: bool = False) -> dict:
+    """A model at 512 (2026-12-06, the 512-against-1024 test): Trellis2UpsampleStage takes 1024 and up only, so a request
+    for 512 was refused by ComfyUI and no model came out. At 512 the cascade is left out instead: the first shape pass
+    (already at 512) goes straight to the shape decoder and the texture stage, with the conditioning the upsample stage
+    was given. The upsample stage and the second shape pass are then pruned away with everything only they needed.
+
+    keep_conditioning (BUILD 142 Part 3, the paint check): at 1024 the texture stage reads its conditioning from the
+    upsample stage's outputs, at 512 (above) from the first shape stage's. With keep_conditioning the upsample stage stays,
+    set to 1024, for the conditioning it hands on only; the second shape pass is still left out, and the decoder and the
+    texture stage still read the first (512) pass. A request asks for it with texture_conditioning = "upsample"."""
+    up = next((i for i, n in api.items() if n["class_type"] == "Trellis2UpsampleStage"), None)
+    if up is None:
+        raise RuntimeError("the image-to-3D template has no Trellis2UpsampleStage to leave out for a 512 model")
+    ins = api[up]["inputs"]
+    first, pos, neg = ins.get("shape_latent"), ins.get("positive"), ins.get("negative")
+    second = next((i for i, n in api.items() if n["class_type"] == "KSampler"
+                   and isinstance(n["inputs"].get("latent_image"), list) and n["inputs"]["latent_image"][0] == up), None)
+    if not (isinstance(first, list) and isinstance(pos, list) and isinstance(neg, list)) or second is None:
+        raise RuntimeError("the image-to-3D template's upsample stage is not wired as this was written for - no 512 model")
+    swap = {(second, 0): first} if keep_conditioning else {(up, 0): pos, (up, 1): neg, (second, 0): first}
+    if keep_conditioning:
+        ins["target_resolution"] = 1024                   # the stage takes 1024 and up only; its latent output goes unread
+    for i, n in api.items():
+        if i in (up, second):
+            continue
+        for key, v in n["inputs"].items():
+            if isinstance(v, list) and len(v) == 2 and (v[0], v[1]) in swap:
+                n["inputs"][key] = list(swap[(v[0], v[1])])
+    return api
+
+
 def build_prompt(template: dict, info: dict, image_name: str, model: str, resolution: int, faces: int, texture: int,
-                 prefix: str, seed: int | None = None) -> dict:
+                 prefix: str, seed: int | None = None, texture_conditioning: str = "shape") -> dict:
     """The request for one picture through one image-to-3D model at one resolution."""
     if model not in MODELS:
         raise ValueError(f"unknown image-to-3D model {model!r}; the forge knows {', '.join(MODELS)}")
@@ -156,6 +190,10 @@ def build_prompt(template: dict, info: dict, image_name: str, model: str, resolu
             if n["type"] == "KSampler":
                 n["widgets_values"][0] = int(seed)
     api = resolve_switches(to_api(wf, info))
+    if texture_conditioning not in TEXTURE_CONDITIONING:
+        raise ValueError(f"texture_conditioning is one of {', '.join(TEXTURE_CONDITIONING)} (not {texture_conditioning!r})")
+    if int(resolution) < 1024:
+        api = skip_upsample(api, keep_conditioning=(texture_conditioning == "upsample"))
     return prune(api, str(N_SAVE))
 
 

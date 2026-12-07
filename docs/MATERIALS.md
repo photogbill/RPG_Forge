@@ -97,6 +97,12 @@ script `parse_args` inside `material_maker.exe`; its doc page is older than its 
     material_maker.exe --export-material -t "Godot/Godot 4 ORM" -o <folder> --size 2048 --output-file <name> <graph.ptex>
 
 - The first word after the program is skipped by its parser, so it has to be `--export-material` itself.
+- **It has to wait for the graphics card.** The program starts its rendering device on a background thread, and the
+  command-line export does not wait for it, so the export crashes (exit 3221225477) before it writes anything. The GUI
+  never shows this because its splash screen gives the card time. The build refuses a scene named on the command line,
+  so the forge writes `override.cfg` beside `material_maker.exe` (`mm.ensure_wait`, before every export). It runs
+  `forge/materials/mm_wait/mm_export_wait.tscn` as the main scene, which waits for the device and then hands over to
+  the program's own `parse_args`, so the GUI opens as before. An `override.cfg` the forge did not write is left alone.
 - `-t`: an export profile of the Material node. `Godot/Godot 4 ORM` writes `<name>_albedo.png`, `<name>_orm.png`
   (red occlusion, green roughness, blue metal), `<name>_normal.png`, `<name>_heightmap.png`, `<name>_emission.png`
   — each only when that input of the Material node is connected.

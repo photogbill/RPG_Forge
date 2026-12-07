@@ -46,11 +46,12 @@ def words_sheet(cfg, gid: str, per: int = 12, size: int = 230) -> dict:
     from . import world
     rows, done = [], []
     full = {e["id"]: e.get("words") or "" for e in world.load(cfg, gid)[0]}     # the redo's file keeps 160 characters
+    off = world._off_words(cfg, gid)
     for r in needs_words(cfg, gid):
         r["words"] = full.get(r["id"]) or r["words"]
         st = world.read_state(cfg, gid, r["id"])
-        if st.get("state") in ("made", "approved", "delivered") or st.get("superseded_by"):
-            done.append(r["id"])
+        if st.get("state") in ("made", "approved", "delivered") or st.get("superseded_by") or r["id"] in off:
+            done.append(r["id"])          # BUILD 137: a thing off the words route needs no better words
             continue
         d = world.item_dir(cfg, gid, r["id"])
         pics = sorted((d / "pictures").glob(f"{r['id']}*.png"), key=lambda p: p.stat().st_mtime) if (d / "pictures").exists() else []

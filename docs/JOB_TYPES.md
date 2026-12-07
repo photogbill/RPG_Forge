@@ -402,7 +402,7 @@ A picture or a description -> one 3D model, through the art ComfyUI's own TRELLI
 
 Required: 
 
-Optional (default): `image` (None), `prompt` (''), `always` (None), `negative` (None), `kind` ('body'), `model` (None), `seed` (1001), `size` (1024), `unet` ('flux-2-klein-4b.safetensors'), `resolutions` ([1024]), `faces` (60000), `texture` (2048), `seed3d` (None), `minutes` (60), `real_size_m` (None), `tidy` (None), `scraps` (0.02), `game` (None), `character` (None), `try_id` (None)
+Optional (default): `image` (None), `prompt` (''), `always` (None), `negative` (None), `kind` ('body'), `model` (None), `seed` (1001), `size` (1024), `unet` ('flux-2-klein-4b.safetensors'), `resolutions` ([1024]), `faces` (60000), `texture` (2048), `seed3d` (None), `texture_conditioning` (None: below 1024 the texture stage reads the first shape stage's conditioning; "upsample" keeps the upsample stage at 1024 for its conditioning), `minutes` (60), `real_size_m` (None), `tidy` (None), `scraps` (0.02), `game` (None), `character` (None), `try_id` (None)
 
 ## `rig_body`  (GPU)
 

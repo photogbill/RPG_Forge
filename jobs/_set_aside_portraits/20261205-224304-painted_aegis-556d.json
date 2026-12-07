@@ -1,0 +1,19 @@
+{
+ "type": "portrait_paint",
+ "name": "painted_aegis",
+ "game": "turing_accords",
+ "slot_name": "aegis",
+ "portrait": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\aegis.png",
+ "picture": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\aegis\\pictures\\aegis.png",
+ "world_id": "aegis",
+ "_name": "aegis",
+ "_mtime": 1796528582,
+ "batch": "pictures/portraits_painted",
+ "id": "20261205-224304-painted_aegis-556d",
+ "submitted_at": "2026-12-05T22:43:04",
+ "started_at": "2026-12-05T22:43:06",
+ "worker": {
+  "pid": 31064,
+  "host": "research"
+ }
+}

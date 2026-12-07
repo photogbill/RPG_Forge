@@ -1,0 +1,14 @@
+{
+ "type": "model_portrait",
+ "name": "portrait_soldier",
+ "model": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\spar_boneyard_vet\\moves\\spar_boneyard_vet_moves.glb",
+ "world_id": "spar_boneyard_vet",
+ "game": "turing_accords",
+ "slot_name": "soldier",
+ "size": 768,
+ "_dest": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\soldier.png",
+ "_item": "soldier",
+ "batch": "pictures/portraits",
+ "id": "20261205-222222-portrait_soldier-6428",
+ "submitted_at": "2026-12-05T22:22:22"
+}

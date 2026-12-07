@@ -1,0 +1,14 @@
+{
+ "type": "model_portrait",
+ "name": "portrait_mckenna",
+ "model": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\mckenna\\moves\\mckenna_moves.glb",
+ "world_id": "mckenna",
+ "game": "turing_accords",
+ "slot_name": "mckenna",
+ "size": 768,
+ "_dest": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\mckenna.png",
+ "_item": "mckenna",
+ "batch": "pictures/portraits",
+ "id": "20261205-221756-portrait_mckenna-07d6",
+ "submitted_at": "2026-12-05T22:17:56"
+}

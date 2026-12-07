@@ -137,6 +137,10 @@ AREAS: list[dict] = [
         _t("places", "Places", "threed", ("blender",), t3="places",          # BUILD 34: places as stages
            holds="a game's places as walkable stages: the plan from above, what each still needs (made / held / waiting), "
                  "Compile again, Open in the game here by day or by night"),
+        _t("bones", "Bones", "bones", (),                                        # BUILD 136: every built place, one look
+           holds="every place the overnight Blender run built, on one page by kind (greybox): its sheet, how long it takes to "
+                 "walk across, its doors, its mark and nearest look-alike; one button approves everything not flagged, a "
+                 "click flags one with a line; the sameness count and what was left out at the top"),
         _t("terrain", "Terrain", "threed", ("dted",), t3="terrain",          # BUILD 77: real ground from DTED Level 0
            holds="the world's real ground from DTED Level 0: the folder and what is in it, a window, the dials with the relief "
                  "redrawn as they move, check a point, Bake — heights coloured by how they were made (measured, invented, edited)"),

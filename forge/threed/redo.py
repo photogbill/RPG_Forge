@@ -211,6 +211,16 @@ def do(cfg, gid, who: str = WHO, releases: bool = True, approver: str = "Claude 
             out["errors"].append(f"make again {eid}: {type(ex).__name__}: {ex}"[:300])
             lines.append(f"Make again: {eid} NOT done — {type(ex).__name__}: {ex}"[:300])
 
+    # 3b. the shelf plan, never stale (BUILD 142 Part 2): every unmade thing matched against the shelf again
+    try:
+        from . import find_first, shelf_look
+        find_first.plan(cfg, gid, who=who, log=lambda *a: None)
+        out["shelf"] = shelf_look.plan_line(cfg, gid)
+        lines.append(out["shelf"]["line"])
+    except Exception as ex:  # noqa: BLE001 — the shelf plan never stops the redo
+        out["errors"].append(f"shelf plan: {type(ex).__name__}: {ex}"[:300])
+        lines.append(f"Shelf plan: NOT written — {type(ex).__name__}: {ex}"[:300])
+
     # 4. count what was put back; list what is tired
     stamp = now.isoformat(timespec="seconds")
     for eid, what in [(i, "try again") for i in out["again"]] + [(i, "make again") for i in out["fresh"]]:

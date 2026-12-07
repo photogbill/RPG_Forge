@@ -69,6 +69,13 @@ def picture(cfg: dict | None, model: Path, out: Path, name: str, spec: dict, siz
         raise FileNotFoundError(f"model not found: {model}")
     raw = out / f"_{name}_raw.png"
     full = {**spec, "model": str(model), "out": str(raw), "pixels": int(size) * 2}
+    if not full.get("device"):                 # the card when nobody holds it (far quicker), else the processor
+        try:
+            from . import cardlock
+            full["device"] = "gpu" if (cfg or {}).get("pictures_on_card") and not cardlock.state(cfg).get("held") else "cpu"
+        except Exception:  # noqa: BLE001
+            full["device"] = "cpu"
+    logging.getLogger("forge.modelpics").info("picture %s: rendering on the %s", name, full["device"])
     sp = out / f"_{name}_spec.json"
     sp.write_text(json.dumps(full, indent=1), encoding="utf-8")
     code, lines = run_blender(from_cfg(cfg), SCRIPT, [str(sp)], minutes=minutes, log=None, python=python or _python(cfg))

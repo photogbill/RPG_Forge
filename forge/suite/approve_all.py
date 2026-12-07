@@ -549,6 +549,8 @@ def review_approve_all(cfg: dict, gid: str, who: str | None, state=None, ids: li
             continue
         try:
             t = threed.load_try(cfg, gid, tid)
+            if (t.get("review") or {}).get("state") != "waiting":
+                continue        # BUILD 137: set aside on the way (superseded by a newer try this same press approved)
             key = f"{t['kind']}/{t['who']}"
             before_entry = threed._read(appr_p, {}).get(key)
             threed.decide(cfg, gid, tid, "approve", by, note="Approve everything here")
@@ -578,6 +580,9 @@ def review_approve_all(cfg: dict, gid: str, who: str | None, state=None, ids: li
 def _undo_review(cfg, gid, rec, by) -> dict:
     from . import threed
     from ..night4 import deliver as dl
+    if rec.get("kind") == "set_aside":                 # BUILD 137 Part 5: a try set aside goes back on the page
+        from . import review_clear
+        return review_clear.undo_set_aside(cfg, gid, rec, by)
     if rec.get("what") == "Approve (3D model)":
         p = threed.tdir(cfg, gid) / "approved.json"
         appr = threed._read(p, {})
@@ -661,6 +666,12 @@ def act(cfg: dict, gid: str, action: str, body: dict, who: str | None, state=Non
             return approve_everything(cfg, gid, page, who, state=state, ids=ids, env=from_cfg(cfg))
         if action == "approve_undo":
             return undo(cfg, gid, str(body.get("uid") or ""), who)
+        if action == "approve_set_aside":              # BUILD 137 Part 5
+            from . import review_clear
+            return review_clear.set_aside(cfg, gid, [str(i) for i in body.get("ids") or []], str(body.get("why") or ""), who)
+        if action == "approve_clear_superseded":
+            from . import review_clear
+            return review_clear.clear_superseded(cfg, gid, who, dry=bool(body.get("dry")))
         if action == "approve_setting":
             s = set_setting(cfg, gid, bool(body.get("on")), who)
             _journal(cfg, gid, who, ("turned on" if s["on"] else "turned off") + f" \"{s['assistants'][0]} may approve for me\"")

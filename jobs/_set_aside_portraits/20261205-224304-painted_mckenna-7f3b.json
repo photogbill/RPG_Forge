@@ -1,0 +1,14 @@
+{
+ "type": "portrait_paint",
+ "name": "painted_mckenna",
+ "game": "turing_accords",
+ "slot_name": "mckenna",
+ "portrait": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\mckenna.png",
+ "picture": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\mckenna\\pictures\\mckenna.png",
+ "world_id": "mckenna",
+ "_name": "mckenna",
+ "_mtime": 1796528582,
+ "batch": "pictures/portraits_painted",
+ "id": "20261205-224304-painted_mckenna-7f3b",
+ "submitted_at": "2026-12-05T22:43:04"
+}

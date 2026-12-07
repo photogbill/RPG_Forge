@@ -1,0 +1,14 @@
+{
+ "type": "model_portrait",
+ "name": "portrait_bill_boy",
+ "model": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\bill_boy\\moves\\bill_boy_moves.glb",
+ "world_id": "bill_boy",
+ "game": "turing_accords",
+ "slot_name": "bill_boy",
+ "size": 768,
+ "_dest": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\bill_boy.png",
+ "_item": "bill_boy",
+ "batch": "pictures/portraits",
+ "id": "20261205-220410-portrait_bill_boy-a6d1",
+ "submitted_at": "2026-12-05T22:04:10"
+}

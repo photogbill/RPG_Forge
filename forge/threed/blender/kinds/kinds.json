@@ -1,0 +1,18 @@
+{
+ "_about": "BUILD 134: which Blender script builds which kind of place (\"<kind>\" or \"<kind>:<variant>\" -> a file in this folder). forge/placesrun.py reads this before every place. A script in use is never edited: write <kind>_v2.py beside it and change the pointer here. BUILD 136 (2026-12-04 22:30): industry -> buildings_v3 (crane rails on columns), town_street -> town_street_v2 (rubble clear of doors). BUILD 136 (22:40): house -> house_v2, roadside_service -> roadside_service_v4 (the landing meets the top step). BUILD 136 Part 5 (23:40): one_of_a_kind:sale_house and :market_pavilion -> sale_house_v1 (their own plans). (23:25) -> sale_house_v2 (glass in the arch heads, the roof on the walls' line). (23:30) -> sale_house_v3 (a ridge cap). BUILD 136 follow-up (2026-12-05): military, industry -> buildings_v4 (three barricade plans, four foundry footprints); town_street -> town_street_v3 (layouts). (10:12) -> buildings_v5 (booth doors away from the road). (10:40) open_land:real -> open_land_real_v1 (real ground from forge/terrain/place_ground.py). (11:10) military, industry -> buildings_v6 (climbable stairs over three storeys); town_street -> town_street_v4. (11:25) open_land:real -> open_land_real_v2 (ground pictures, water clipped). BUILD 144 (2026-12-07, Opus): house:three_houses -> house_v3 (three small houses round a road; every other house plan stays on house_v2).",
+ "roadside_service": "roadside_service_v4.py",
+ "underground": "underground_v3.py",
+ "underground:show_cave": "show_cave_v1.py",
+ "house": "house_v2.py",
+ "open_land": "open_land_v2.py",
+ "civic": "buildings_v2.py",
+ "industry": "buildings_v6.py",
+ "military": "buildings_v6.py",
+ "one_of_a_kind": "buildings_v2.py",
+ "room_and_pillar": "room_and_pillar_v1.py",
+ "town_street": "town_street_v4.py",
+ "one_of_a_kind:sale_house": "sale_house_v3.py",
+ "one_of_a_kind:market_pavilion": "sale_house_v3.py",
+ "open_land:real": "open_land_real_v2.py",
+ "house:three_houses": "house_v3.py"
+}

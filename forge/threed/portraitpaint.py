@@ -50,6 +50,7 @@ WAYS = ("over", "picture", "both")
 ORDER = ("both", "over", "picture")            # between results the numbers cannot separate, the one that used most wins
 GROUND = (10, 10, 13)                          # the near-black a body portrait is laid on before the model sees it
 UNET = "flux-2-klein-4b.safetensors"
+PEOPLE_STEPS = 19                           # a person is never painted in fewer steps (the owner's rule, 2026-11-29)
 SUBFOLDER = "forge_portrait_paint"
 REAL = "real skin with fine texture, real eyes with catchlights, real hair, real cloth"
 REST = "a calm face at rest, mouth closed, eyes open, looking at the camera"
@@ -106,7 +107,7 @@ def graph(refs: list[str], words: str, seed: int, width: int = 1024, height: int
     if not refs:
         raise PaintError("a painted portrait needs at least one reference picture")
     g = flux2_graph.build(unet, words, "", int(seed), int(width), int(height), text_encoder=text_encoder, vae=vae,
-                          filename_prefix="forge_portrait_paint")
+                          steps=PEOPLE_STEPS, filename_prefix="forge_portrait_paint")
     cond = ["4", 0]
     for i, name in enumerate(refs):
         a = 40 + i * 10
@@ -515,6 +516,28 @@ def write_sheet(cfg: dict, game: str, states: dict | None = None) -> Path | None
     return dest / "portraits_painted_sheet.png"
 
 
+def _to_pick_folder(cfg: dict, name: str, dest: Path) -> None:
+    """forge.json "pick_folder" (a folder under out/): every candidate of a painted portrait is also copied there,
+    flat, as portrait__<name>__<way>__<seed>.png, so a person can look through a whole run in one place."""
+    folder = cfg.get("pick_folder")
+    if not folder:
+        return
+    try:
+        import shutil
+        to = cfgmod.ROOT / str(folder)
+        to.mkdir(parents=True, exist_ok=True)
+        n = 0
+        for src in sorted((dest / "candidates").glob(f"{name}__*.png")):
+            shutil.copy2(src, to / f"portrait__{src.name}")
+            n += 1
+        if (dest / f"{name}.png").is_file():
+            shutil.copy2(dest / f"{name}.png", to / f"portrait__{name}__PROPOSED.png")
+            n += 1
+        logging.getLogger("forge.portraitpaint").info("pick folder: %d picture(s) of %s copied to %s", n, name, to)
+    except Exception as e:                                   # never let a copy stop the painting
+        logging.getLogger("forge.portraitpaint").warning("pick folder: %s not copied (%s)", name, e)
+
+
 def cmd_paint(cfg: dict, game: str, args, client=None, use_lock: bool = True) -> tuple[dict, int]:
     """(each name's state, how many failed)."""
     jobs, states = plan(cfg, game, only=args.only, again=args.again, ways=args.ways, seeds=args.seeds)
@@ -531,6 +554,7 @@ def cmd_paint(cfg: dict, game: str, args, client=None, use_lock: bool = True) ->
             name = r["job"]["_name"]
             if r["ok"]:
                 _keep(cfg, r, dest)
+                _to_pick_folder(cfg, name, dest)
                 states[name].update(state="painted", proposed=r["result"]["proposed"], why=r["result"]["why"])
             else:
                 states[name].update(state="tried and failed", error=r["error"][:300])

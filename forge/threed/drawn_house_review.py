@@ -37,7 +37,8 @@ def run_checks(glb: Path) -> dict:
     """The forge's checks for a building, as their plain lines; a check that cannot run says so (it never stops)."""
     try:
         from forge.threed import checks
-        res = checks.run(Path(glb), None, "building", None, None, out_picture=Path(glb).with_name("checks.png"), only=CHECKS)
+        res = checks.run(Path(glb), None, "building", None, None, out_picture=Path(glb).with_name("checks.png"), only=CHECKS,
+                         made_by_hand=True)                         # BUILD 131: a house built part by part (its dormers)
         return {"ok": bool(res.get("ok")), "lines": list(res.get("lines") or []),
                 "picture": str(Path(glb).with_name("checks.png")) if Path(glb).with_name("checks.png").exists() else None}
     except Exception as e:  # noqa: BLE001

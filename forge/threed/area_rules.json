@@ -336,5 +336,268 @@
    1.0,
    1.0
   ]
+ },
+ "measured": {
+  "_comment": "BUILD 131 Part 7: checks 1-5 (scale, stretch, grounding, clipping, sharpness). Heights and lengths in metres; a kind is the first keyword its id, model or label holds. A game's file goes over these.",
+  "reference_height_m": 1.7,
+  "scale_ranges_m": {
+   "door": {
+    "height": [
+     1.95,
+     2.6
+    ]
+   },
+   "chair": {
+    "height": [
+     0.7,
+     1.15
+    ]
+   },
+   "stool": {
+    "height": [
+     0.45,
+     0.85
+    ]
+   },
+   "table": {
+    "height": [
+     0.65,
+     0.95
+    ]
+   },
+   "desk": {
+    "height": [
+     0.68,
+     0.85
+    ]
+   },
+   "bed": {
+    "height": [
+     0.35,
+     1.3
+    ],
+    "length": [
+     1.8,
+     2.4
+    ]
+   },
+   "counter": {
+    "height": [
+     0.85,
+     1.15
+    ]
+   },
+   "bench": {
+    "height": [
+     0.4,
+     1.25
+    ]
+   },
+   "fridge": {
+    "height": [
+     1.4,
+     2.1
+    ]
+   },
+   "car": {
+    "length": [
+     3.4,
+     5.8
+    ],
+    "height": [
+     1.2,
+     2.1
+    ]
+   },
+   "suv": {
+    "length": [
+     4.2,
+     5.6
+    ],
+    "height": [
+     1.6,
+     2.1
+    ]
+   },
+   "truck": {
+    "length": [
+     4.5,
+     12.0
+    ],
+    "height": [
+     1.7,
+     4.2
+    ]
+   },
+   "motorcycle": {
+    "length": [
+     1.7,
+     2.5
+    ],
+    "height": [
+     0.9,
+     1.5
+    ]
+   },
+   "bike": {
+    "length": [
+     1.3,
+     2.0
+    ],
+    "height": [
+     0.6,
+     1.3
+    ]
+   },
+   "tree": {
+    "height": [
+     2.0,
+     40.0
+    ]
+   },
+   "tent": {
+    "height": [
+     1.2,
+     3.8
+    ]
+   },
+   "lamp": {
+    "height": [
+     0.3,
+     9.0
+    ]
+   },
+   "mailbox": {
+    "height": [
+     0.9,
+     1.5
+    ]
+   },
+   "dumpster": {
+    "height": [
+     1.0,
+     2.0
+    ]
+   },
+   "workbench": {
+    "height": [
+     0.75,
+     2.1
+    ]
+   },
+   "kids bike": {
+    "length": [
+     0.9,
+     1.5
+    ],
+    "height": [
+     0.55,
+     1.05
+    ]
+   },
+   "cluster mailbox": {
+    "height": [
+     1.2,
+     1.9
+    ]
+   },
+   "coffee table": {
+    "height": [
+     0.35,
+     0.55
+    ]
+   },
+   "tall stool": {
+    "height": [
+     0.6,
+     1.2
+    ]
+   }
+  },
+  "stretch_max": 1.35,
+  "ground_tol_share": 0.03,
+  "sink_ok": [
+   "rock",
+   "boulder",
+   "tree",
+   "rubble",
+   "stump",
+   "crater",
+   "grass",
+   "bush",
+   "shrub",
+   "hedge"
+  ],
+  "clip_tol_share": 0.15,
+  "sharp_soft_of_median": 0.4,
+  "screen_px_wide": 3840,
+  "uv_use": 0.7,
+  "_comment_b135": "BUILD 135 Part 0: a kind is a whole word (a cart is not a car); kind_not_phrases are taken out first, a kind word followed by a kind_modifier_tails word is a modifier, kind_alias names kinds of more than one word. height_tol: the plan's or world entry's own height against the height drawn. stage_fit 'even' (a game's file says it): its stage scales every model evenly, so the size measured is the size drawn and stretch means standing out of the box.",
+  "height_tol": 1.25,
+  "stand_out_min_m": 0.25,
+  "stage_scale_clamp": [
+   0.25,
+   4.0
+  ],
+  "kind_not_phrases": [
+   "next door",
+   "flower bed",
+   "raised bed",
+   "garden bed",
+   "seed bed",
+   "bed of",
+   "bike rack",
+   "bicycle rack",
+   "hand truck",
+   "generator truck",
+   "door mat",
+   "door stop",
+   "table cloth",
+   "chair rail",
+   "lamp post shadow"
+  ],
+  "kind_modifier_tails": [
+   "rack",
+   "cart",
+   "fan",
+   "stand",
+   "shelf",
+   "shelves",
+   "cover",
+   "sign",
+   "rail",
+   "mat",
+   "stop",
+   "hook",
+   "rug",
+   "cloth",
+   "box",
+   "frame",
+   "kit",
+   "parts",
+   "part",
+   "light",
+   "top"
+  ],
+  "kind_alias": {
+   "workbench": "workbench",
+   "work bench": "workbench",
+   "lab bench": "workbench",
+   "hobby bench": "workbench",
+   "cleaning bench": "workbench",
+   "vise bench": "workbench",
+   "tool bench": "workbench",
+   "potting bench": "workbench",
+   "kids bike": "kids bike",
+   "kid bike": "kids bike",
+   "childs bike": "kids bike",
+   "child bike": "kids bike",
+   "mailbox cluster": "cluster mailbox",
+   "cluster mailbox": "cluster mailbox",
+   "coffee table": "coffee table",
+   "drafting stool": "tall stool",
+   "bar stool": "tall stool",
+   "counter stool": "tall stool"
+  }
  }
 }

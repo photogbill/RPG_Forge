@@ -246,10 +246,23 @@ def _wait_for_engine(ctx, poll: float = 15.0) -> None:
         return
     t0 = last = time.time()
     log.warning("ComfyUI is not answering at %s — the queue waits for it (restart it with start_comfy.bat)", getattr(comfy, "url", "?"))
+    mark = None
+    try:                                     # BUILD 131 Part 6: the worker says so, where Status can read it
+        from . import config as _cfgmod
+        mark = _cfgmod.path_of(getattr(ctx, "cfg", None) or _cfgmod.load(), "jobs") / "WAITING_FOR_ENGINE.json"
+        mark.write_text(json.dumps({"since": datetime.now().isoformat(timespec="seconds"),
+                                    "url": getattr(comfy, "url", "?")}), encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        mark = None
     while True:
         try:
             if comfy.is_up():
                 log.info("ComfyUI is back after %.0f s — carrying on", time.time() - t0)
+                if mark is not None:
+                    try:
+                        mark.unlink()
+                    except OSError:
+                        pass
                 return
         except Exception:  # noqa: BLE001
             pass
@@ -369,6 +382,15 @@ def run_worker(queue: Queue, handlers, ctx, gpu: bool, once: bool = False, poll_
 
     ran = 0
     idle_logged = False
+    # BUILD 142 Part 4: which code this worker holds, and a word when code it does not reload changes on disk
+    try:
+        from . import art_worker
+        _root = Path(__file__).resolve().parents[1]
+        code_at_start = art_worker.code_mark(_root)
+        log.info("worker: %s", art_worker.start_line(_root, code_at_start))
+    except Exception:  # noqa: BLE001
+        art_worker, code_at_start = None, None
+    held_said: set = set()
     last_guard = 0.0
     last_prune = time.time()
     try:
@@ -384,6 +406,16 @@ def run_worker(queue: Queue, handlers, ctx, gpu: bool, once: bool = False, poll_
             _prune(cfg)
             last_prune = time.time()
         hmap = current()
+        if code_at_start is not None:
+            try:
+                ch = art_worker.changed(code_at_start, art_worker.code_mark(_root))
+                new_held = [f for f in ch["held"] if f not in held_said]
+                if new_held:
+                    held_said.update(new_held)
+                    log.warning("worker: the forge's code changed since this worker started and is NOT loaded here until its "
+                                "window is closed and opened again: %s", ", ".join(new_held[:8]) + (" …" if len(new_held) > 8 else ""))
+            except Exception:  # noqa: BLE001
+                pass
         thing = ""
         if turn and since_turn >= turn:
             since_turn = 0

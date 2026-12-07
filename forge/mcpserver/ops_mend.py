@@ -47,9 +47,10 @@ def install(ns) -> None:
             return refused(str(ex))
         return done(r, "Art -> Review & approve shows each one marked 'mended'")
 
-    @op("mend.up", "read", "The forge's proposal for which way is up for one held thing: by rule (centre of mass over its "
-        "support, then the widest support, then level by its own walls, then its picture's outline as the tiebreak), drawn "
-        "turned that way, with every candidate's numbers.", {"id": "required"})
+    @op("mend.up", "read", "The forge's proposal for which way is up for one held thing: each turn matched against its "
+        "picture's outline from the picture's own view, the closest winning; near-ties (and things with no picture) by "
+        "rule (centre of mass over its support, the widest support, level by its own walls). Drawn turned that way, "
+        "with every candidate's numbers.", {"id": "required"})
     def _up(c, inp):
         from ..threed import mend, world
         eid = str(inp.get("id") or "")

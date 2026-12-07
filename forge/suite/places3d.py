@@ -322,6 +322,35 @@ def play(cfg: dict, gid: str, pid: str, time_of_day: str, who: str | None) -> di
     return {"ok": True, "message": f"Starting the game at {maps[0]}{' by ' + tod if tod else ''} — it opens in its own window."}
 
 
+def _start_stills_run(dest: Path, pid: str, cmds: list, cwd: str) -> None:
+    """BUILD 135 Part 4: start forge.suite.stills_run on its own (detached, no window, nothing inherited)."""
+    import os
+    import subprocess
+    import sys
+    looks = sorted(lk for lk, _ in cmds)
+    for st in dest.glob("_stills_status*.json"):          # the same pictures already asked for: say so, don't run twice
+        try:
+            old = json.loads(st.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if old.get("left") and not old.get("finished") and sorted(old.get("looks") or []) == looks \
+                and time.time() - st.stat().st_mtime < 900:
+            raise ThreeDRefused(f"{pid}: those pictures are already being taken ({old['left']} left)")
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    job = dest / f"_stills_job_{stamp}.json"
+    job.write_text(json.dumps({"place": pid, "dest": str(dest), "cwd": cwd, "timeout": 600, "cmds": cmds,
+                               "status": f"_stills_status_{stamp}.json"}, indent=1), encoding="utf-8")
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(cfgmod.ROOT) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    kw: dict = {}
+    if os.name == "nt":
+        kw["creationflags"] = 0x00000008 | 0x00000200 | 0x08000000   # DETACHED_PROCESS | NEW_PROCESS_GROUP | NO_WINDOW
+    else:
+        kw["start_new_session"] = True
+    subprocess.Popen([sys.executable, "-m", "forge.suite.stills_run", str(job)], cwd=str(cfgmod.ROOT), env=env,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, **kw)
+
+
 def take_pictures(cfg: dict, gid: str, pid: str, who: str | None, looks: list | None = None, wait: bool = False,
                   run=None) -> dict:
     """BUILD 63: one picture of the place's stage a look, by the game's still mode, into the place's picture folder —
@@ -369,6 +398,11 @@ def take_pictures(cfg: dict, gid: str, pid: str, who: str | None, looks: list | 
     _sign(cfg, gid, who, "pictures", f"3d:place:{pid}", note=f"took the game's pictures of {maps[0]} under {', '.join(want)}")
     if wait:
         go()
+    elif run is None:
+        # BUILD 135 Part 4: a process of its own. The connector answers each call in a process that ends with the
+        # answer; a thread there died after the first picture. The run outlives the call and writes how it went.
+        _TAKING.pop((gid, world.slug(pid)), None)
+        _start_stills_run(dest, pid, cmds, str(getattr(adp, "root", cfgmod.ROOT)))
     else:
         threading.Thread(target=go, daemon=True).start()
     return {"ok": True, "message": f"Taking {len(cmds)} pictures of {maps[0]} (one a look, at the film tier) — the game opens and "

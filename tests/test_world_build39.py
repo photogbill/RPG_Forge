@@ -346,7 +346,8 @@ def test_the_queue_makes_checks_sizes_and_sends_to_review_with_no_terminal(tmp_p
     assert len(tries) == 2
     tr = json.loads(next(p for p in tries if "barrier" in p.name).read_text(encoding="utf-8"))
     assert tr["review"]["state"] == "waiting" and tr["from"] == "world" and "trellis2" in tr["licence_keys"]
-    assert tr["steps"]["body"]["model"] == st["model"] and tr["checks"] == st["checks"]
+    assert tr["steps"]["body"]["model"] == st["model"] and tr["checks"][1:] == st["checks"]
+    assert tr["checks"][0].startswith("Made at 1024") and tr["resolution"] == 1024     # BUILD 142: the size in its Review line
     rep = (tmp_path / "out3d" / "world" / "g1" / "REPORT.txt").read_text(encoding="utf-8")
     assert "2 made" in rep and "barrier" in rep
     beat = json.loads((tmp_path / "out3d" / "world" / "g1" / "_launcher.json").read_text(encoding="utf-8"))

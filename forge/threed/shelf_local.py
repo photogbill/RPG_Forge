@@ -217,6 +217,24 @@ def _convert(model: Path, dst: Path, folder: Path, cfg: dict | None, runner=None
         return {"ok": dst.exists(), "error": None if dst.exists() else f"Blender left no result ({st.get('state')})"}
 
 
+PICTURE_EXT = (".jpg", ".jpeg", ".png", ".tga", ".tif", ".tiff", ".exr")
+
+
+def picture_folder(folder: Path) -> Path:
+    """Where a download's pictures are (BUILD 137): the model's own folder, or — when it holds none and a 'textures'
+    folder sits beside it (a source/ and textures/ pair) — the folder above both. A model shelved without its pictures
+    came out plain grey."""
+    folder = Path(folder)
+    try:
+        if any(p.suffix.lower() in PICTURE_EXT for p in folder.rglob("*")):
+            return folder
+        if any(c.is_dir() and c.name.lower() in ("textures", "texture", "tex", "maps") for c in folder.parent.iterdir()):
+            return folder.parent
+    except OSError:
+        pass
+    return folder
+
+
 def _pictures(glb: Path, out: Path) -> str | None:
     try:
         from PIL import Image
@@ -233,8 +251,9 @@ def _pictures(glb: Path, out: Path) -> str | None:
 
 
 def shelve(source: str, who: str = "", cfg: dict | None = None, runner=None, limit: int | None = None,
-           log=print) -> dict:
-    """Shelve every new asset waiting in a source's folder. Returns {"added": [...], "refused": [...], "failed": [...]}."""
+           log=print, only: list[str] | None = None) -> dict:
+    """Shelve every new asset waiting in a source's folder (or, BUILD 137, only the assets whose id holds one of `only`).
+    Returns {"added": [...], "refused": [...], "failed": [...]}."""
     if source not in SOURCES or source == "rulekit":
         raise ValueError(f"not a download source: {source}")
     spec = SOURCES[source]
@@ -248,6 +267,8 @@ def shelve(source: str, who: str = "", cfg: dict | None = None, runner=None, lim
         save(d, cfg)
         log(f"  {named} shelved assets named from their scan records")
     for a in find_assets(source, cfg):
+        if only and not any(str(o).lower() in a["id"] for o in only):
+            continue
         if (source, a["id"]) in have or (source, a["id"]) in refused_ids:
             rep["skipped"] += 1
             continue
@@ -283,7 +304,7 @@ def shelve(source: str, who: str = "", cfg: dict | None = None, runner=None, lim
                 from .shelf_match import pack
                 pack(a["model"], glb)
             else:
-                conv = _convert(a["model"], glb, a["folder"], cfg, runner)
+                conv = _convert(a["model"], glb, picture_folder(a["folder"]), cfg, runner)
                 if not conv.get("ok"):
                     raise RuntimeError(conv.get("error") or "Blender did not make the .glb")
                 lic = lic or conv.get("licence_found")

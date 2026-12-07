@@ -412,11 +412,34 @@ def _can_fix(rows: list[dict], s: dict) -> tuple[bool, float]:
     return bool(some and s.get("loose_fix") and off < float(s["loose_fix_max_share"])), off
 
 
-def check_loose(m: dict, s: dict, hangs: bool = False) -> dict:
+MADE_FAR = 0.04      # BUILD 131: a modelled thing's part is named as "sitting apart" when this far from the rest (share of
+MADE_BIG = 0.05      # its size) and this big a share of its surface; it is never held (a separate panel is its maker's)
+
+
+def check_loose(m: dict, s: dict, hangs: bool = False, made_by_hand: bool = False) -> dict:
     P, F = m["P"], m["F"]
     if not len(F):
         return {"check": "loose", "ok": True, "pieces": 0, "loose": [], "line": f"{NAMES['loose']}: no surface to check."}
     rows, info = _loose_rows(m, s, hangs)
+    if made_by_hand and rows:
+        # BUILD 131 (Part 1a): a model found on a shelf or built part by part has separate parts by design — a side panel,
+        # a top, a bolt — touching the rest. Image-to-3D's floor rule read them as pieces "in the air" (and the check
+        # picture painted them orange, which a review read as lost materials). Held only when a big part is far off.
+        pt = _parts(m, s)
+        diag = float(np.linalg.norm(P.max(0) - P.min(0))) or 1.0
+        kept = []
+        for r in rows:
+            pts = P[np.unique(F[r["sel"]].ravel())]
+            if r["surface"] >= MADE_BIG and _gap(pts, pt["assembly"]) / diag > MADE_FAR:
+                kept.append(r)
+        # Never held, never painted: a column fitted into a head, a drawer in its frame measure as "far" point to point
+        # (seen on the drill press and the tool cart of 2026-12-03). The parts that look apart are named for a glance.
+        n = len(rows)
+        return {"check": "loose", "ok": True, "pieces": info["pieces"], "loose": [], "made_by_hand": True,
+                "look_apart": len(kept),
+                "line": f"{NAMES['loose']}: {n} separate part{'s' if n > 1 else ''} — a modelled thing's own parts, as its "
+                        "maker made them; not held" + (f" ({len(kept)} sit apart from the rest: glance at the picture)." if kept
+                                                       else ".")}
     faces = np.zeros(len(F), dtype=bool)
     for r in rows:
         faces |= r["sel"]
@@ -1619,7 +1642,7 @@ def size_check(lo, hi, asked: dict | None, s: dict) -> dict | None:
 
 # ------------------------------------------------------------------------------------------------ all of them
 def run(model: Path, picture: Path | None = None, kind: str = "prop", tier: str | None = None, cfg: dict | None = None,
-        out_picture: Path | None = None, only: tuple | None = None, hangs: bool = False) -> dict:
+        out_picture: Path | None = None, only: tuple | None = None, hangs: bool = False, made_by_hand: bool = False) -> dict:
     """Every check that applies to this kind of thing. Returns {"ok", "lines", "results", "picture"} and, when
     `out_picture` is given, draws what each check saw there (a person looks at it before deciding). `hangs`: the thing
     hangs from above (BUILD 84, 2f) — its loose pieces are judged by how near they hang, not against a floor."""
@@ -1641,7 +1664,7 @@ def run(model: Path, picture: Path | None = None, kind: str = "prop", tier: str 
                 if c == "level":
                     results.append(check_level(m, s))
                 elif c == "loose":
-                    results.append(check_loose(m, s, hangs))
+                    results.append(check_loose(m, s, hangs, made_by_hand=made_by_hand))
                 elif c == "glass":
                     results.append(check_glass(m, g, s))
                 elif c == "thin":
@@ -1713,6 +1736,7 @@ def draw(m: dict, g: Glb, results: list[dict], pic, out: Path, size: int = 300) 
             fa = raster.rasterize(scr, m["F"], size)[3]
             hit = (fa >= 0) & by["glass"]["faces"][np.clip(fa, 0, None)]
             img[hit] = [0, 230, 255]
+            label = f"{label} · cyan = blank glass"
         if "loose" in by and not by["loose"]["ok"] and isinstance(by["loose"].get("faces"), np.ndarray) and by["loose"]["faces"].any():
             # BUILD 84 (2f): the loose piece itself, in orange. "1 piece below the floor" was a slab, a chair and a crystal
             # on three models: whoever decides should see which it is
@@ -1721,6 +1745,7 @@ def draw(m: dict, g: Glb, results: list[dict], pic, out: Path, size: int = 300) 
             fa = raster.rasterize(scr, m["F"], size)[3]
             hit = (fa >= 0) & by["loose"]["faces"][np.clip(fa, 0, None)]
             img[hit] = [255, 120, 0]
+            label = f"{label} · orange = loose piece (not a colour)"
         if el == 0:
             rows = np.nonzero((img != 232).any(2).any(1))[0]
             if len(rows):

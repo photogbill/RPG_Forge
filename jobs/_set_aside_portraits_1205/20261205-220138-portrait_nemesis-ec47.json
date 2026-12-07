@@ -1,0 +1,14 @@
+{
+ "type": "model_portrait",
+ "name": "portrait_nemesis",
+ "model": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\nemesis\\moves\\nemesis_moves.glb",
+ "world_id": "nemesis",
+ "game": "turing_accords",
+ "slot_name": "nemesis",
+ "size": 768,
+ "_dest": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\nemesis.png",
+ "_item": "nemesis",
+ "batch": "pictures/portraits",
+ "id": "20261205-220138-portrait_nemesis-ec47",
+ "submitted_at": "2026-12-05T22:01:38"
+}

@@ -34,7 +34,7 @@ def test_stand_ins_left_and_nobody_described_are_flagged_by_name(tmp_path):
     assert d["ok"] is False and [f["id"] for f in d["flags"]] == ["bed", "other"] and "greybox" in d["line"]   # made is not delivered
     p = next(c for c in r["checks"] if c["id"] == "people")
     assert p["ok"] is False and "data/people/court.json" in p["line"]
-    assert "1 scale" in r["not_built_yet"]
+    assert "1 scale" not in r["not_built_yet"] and any(c["id"] == "scale" or c["id"] == "measured" for c in r["checks"])   # BUILD 131 Part 7: built
 
 
 def test_a_place_with_nothing_on_the_list_is_not_a_pass(tmp_path):

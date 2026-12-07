@@ -1,0 +1,14 @@
+{
+ "type": "model_portrait",
+ "name": "portrait_minerva",
+ "model": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\minerva_young\\moves\\minerva_young_moves.glb",
+ "world_id": "minerva_young",
+ "game": "turing_accords",
+ "slot_name": "minerva",
+ "size": 768,
+ "_dest": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\minerva.png",
+ "_item": "minerva",
+ "batch": "pictures/portraits",
+ "id": "20261205-220410-portrait_minerva-db1c",
+ "submitted_at": "2026-12-05T22:04:10"
+}

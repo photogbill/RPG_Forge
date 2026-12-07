@@ -373,7 +373,8 @@ def things_of(place: dict, extra: list | None, sizes: dict, rules: dict, interio
                         "kind": str(t.get("kind") or "prop"), "at": (float(at[0]), float(at[1])), "w": w, "d": d,
                         "turn": float(t.get("turn") or 0), "src": src, "by": t.get("by") or src,
                         "label": t.get("label") or t.get("family") or t.get("kind"), "crowd": bool(t.get("crowd")),
-                        "family": t.get("family"), "wall_high": bool(t.get("z") and float(t.get("z") or 0) > 0.9)})
+                        "family": t.get("family"), "wall_high": bool(t.get("z") and float(t.get("z") or 0) > 0.9),
+                        "room": str(t.get("room") or "")})   # BUILD 135 Part 2: walls stand between rooms (clipping)
     return out
 
 

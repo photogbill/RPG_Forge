@@ -956,6 +956,79 @@ def glass_case(b: Build, width=1.2, height=1.0, depth=0.55, kind="counter", shel
                    + (f", {cards} pictures inside" if cards else ", empty (contents go in as shelf models or pictures)"))
 
 
+# ------------------------------------------------------------------------------------------------ BUILD 137: plain boxes by rule
+# Simple boxes that image-to-3D could not fit in memory even on the hybrid lane: a chest freezer, an ice-cream chest, a
+# shop's bargain bin, a mop bucket. They are boxes; a rule builds them in seconds with no graphics card.
+def chest(b: Build, width=1.1, height=0.85, depth=0.7, kind="freezer", wear=0.25, colour=(236, 236, 230), **_):
+    """A chest freezer (a solid hinged lid) or an ice-cream chest (two sliding glass lids over the baskets)."""
+    r = b.rng
+    W, H, D = _j(r, width, 0.02), _j(r, height, 0.02), _j(r, depth, 0.02)
+    shade = 1.0 - 0.18 * wear
+    enamel = Mat("enamel", colour=tuple(int(c * shade) for c in colour), metal=0.0, rough=0.35)
+    trim = Mat("trim", colour=(70, 72, 76), metal=0.6, rough=0.4)
+    plinth = 0.06
+    b.add(trim, box(W - 0.04, plinth, D - 0.04))                                           # the kick plinth
+    b.add(enamel, box(W, H - plinth - 0.05, D).at((0, plinth, 0)))                          # the cabinet
+    if kind == "ice_cream":
+        b.add(trim, box(W, 0.03, D).at((0, H - 0.05, 0)))                                  # the top frame
+        for k, x in enumerate((-W / 4, W / 4)):
+            b.add(Mat("glass", glass=True), box(W / 2 - 0.05, 0.012, D - 0.08).at((x + (0.02 if k else -0.02), H - 0.02, 0)))
+        b.add(Mat("band", colour=(200, 60, 70), rough=0.5), box(W + 0.004, 0.12, D + 0.004).at((0, H * 0.55, 0)))
+        b.notes.append(f"ice-cream chest {W:.2f} × {H:.2f} × {D:.2f} m, two sliding glass lids")
+    else:
+        b.add(enamel, box(W + 0.01, 0.05, D + 0.01).at((0, H - 0.05, 0)))                  # the lid
+        b.add(trim, box(0.22, 0.03, 0.03).at((0, H - 0.09, D / 2 + 0.015)))                # the handle
+        b.add(trim, box(0.06, 0.06, 0.012).at((W / 2 - 0.12, H * 0.45, D / 2 + 0.006)))     # the thermostat plate
+        b.notes.append(f"chest freezer {W:.2f} × {H:.2f} × {D:.2f} m, a hinged lid")
+
+
+def display_bin(b: Build, width=1.0, height=0.8, depth=0.7, wear=0.35, kind="wood", **_):
+    """A shop's bargain bin: an open box on legs, filled near the top with boxed goods."""
+    r = b.rng
+    W, H, D = _j(r, width, 0.03), _j(r, height, 0.03), _j(r, depth, 0.03)
+    m = Mat({"wood": "wood_raw", "plywood": "plywood"}.get(kind, "metal_galv"), tint=_wear_tint(r, wear))
+    wall, legs = 0.02, 0.18
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            b.add(m, box(0.05, legs, 0.05).at((sx * (W / 2 - 0.04), 0, sz * (D / 2 - 0.04))))
+    b.add(m, box(W, wall, D).at((0, legs, 0)))
+    for sz in (-1, 1):
+        b.add(m, box(W, H - legs, wall).at((0, legs, sz * (D / 2 - wall / 2))))
+    for sx in (-1, 1):
+        b.add(m, box(wall, H - legs, D - 2 * wall).at((sx * (W / 2 - wall / 2), legs, 0)))
+    fill = H - 0.03
+    for k in range(int(W * D * 22)):                                          # the goods, jumbled, near the top
+        sx, sy, sz = r.uniform(0.08, 0.22), r.uniform(0.04, 0.12), r.uniform(0.06, 0.18)
+        col = tuple(int(c) for c in r.choice([(200, 70, 60), (60, 110, 170), (230, 200, 80), (90, 150, 90), (225, 225, 220)]))
+        b.add(Mat(f"goods{col}", colour=col, rough=0.6),
+              box(sx, sy, sz).at((r.uniform(-W / 2 + 0.12, W / 2 - 0.12), fill - sy * r.uniform(0, 1.4), r.uniform(-D / 2 + 0.12, D / 2 - 0.12)),
+                                 ry=r.uniform(0, 90), rx=r.uniform(-15, 15)))
+    b.add(Mat("cardboard_core", colour=(150, 120, 85), rough=0.9), box(W - 0.06, 0.02, D - 0.06).at((0, fill - 0.3, 0)))
+    b.notes.append(f"bargain bin {W:.2f} × {H:.2f} × {D:.2f} m on legs, filled with boxed goods")
+
+
+def mop_bucket(b: Build, height=1.2, colour=(232, 190, 30), wear=0.4, **_):
+    """A rolling mop bucket with its wringer, on casters, the mop standing in it (height: to the top of the mop handle)."""
+    r = b.rng
+    shade = 1.0 - 0.2 * wear
+    plastic = Mat("plastic", colour=tuple(int(c * shade) for c in colour), rough=0.45)
+    grey = Mat("grey", colour=(90, 92, 96), metal=0.2, rough=0.5)
+    W, D, Hb = 0.42, 0.36, 0.34
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            b.add(grey, cylinder(0.03, 0.05, 12).at((sx * (W / 2 - 0.05), 0, sz * (D / 2 - 0.05))))
+    b.add(plastic, box(W, Hb, D).at((0, 0.05, 0)))
+    b.add(Mat("water", colour=(110, 105, 80), rough=0.1), box(W - 0.04, 0.005, D - 0.04).at((0, 0.05 + Hb - 0.06, 0)))
+    b.add(grey, box(0.24, 0.22, 0.2).at((0.07, 0.05 + Hb, 0)))                                  # the wringer
+    b.add(grey, tube([(0.19, 0.05 + Hb + 0.22, 0), (0.19, 0.05 + Hb + 0.62, 0)], 0.012))         # its lever
+    b.add(grey, tube([(-W / 2, 0.05 + Hb * 0.8, -0.1), (-W / 2 - 0.08, 0.05 + Hb + 0.25, 0), (-W / 2, 0.05 + Hb * 0.8, 0.1)],
+                     0.01))                                                                       # the push handle
+    top = max(0.8, float(height))
+    b.add(Mat("wood_raw"), tube([(-0.08, 0.12, 0.02), (-0.12, top, -0.04)], 0.014))              # the mop's handle
+    b.add(Mat("mop_head", colour=(205, 200, 185), rough=0.95), cylinder(0.09, 0.14, 10).at((-0.08, 0.06, 0.02)))
+    b.notes.append(f"mop bucket on casters with its wringer and a mop, {top:.2f} m to the handle's top")
+
+
 FAMILIES = {
     "crate": (crate, "a slatted wooden crate (sizes, slats, lid, wear)"),
     "pallet": (pallet, "a shipping pallet (a deck board broken past wear 0.55)"),
@@ -981,6 +1054,9 @@ FAMILIES = {
     "panel": (panel, "BUILD 113: a flat panel carrying its picture (poster, framed picture, screen)"),
     "lettered_sign": (lettered_sign, "BUILD 113: a blank sign the forge letters from text"),
     "glass_case": (glass_case, "BUILD 113: a glass case (counter, wall or tower) with what is inside as pictures"),
+    "chest": (chest, "BUILD 137: a chest freezer (kind=freezer) or an ice-cream chest with sliding glass lids (kind=ice_cream)"),
+    "display_bin": (display_bin, "BUILD 137: a shop's bargain bin on legs, filled with boxed goods"),
+    "mop_bucket": (mop_bucket, "BUILD 137: a rolling mop bucket with its wringer and a mop"),
 }
 
 

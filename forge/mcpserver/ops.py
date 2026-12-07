@@ -209,23 +209,52 @@ def _status(c: Ctx, inp: dict) -> dict:
     out: dict = {"game": c.gid, "at": datetime.now().isoformat(timespec="seconds")}
     part("art_queue", lambda: count_jobs(cfgmod.path_of(c.cfg, "jobs")))
     part("art_queue_time", lambda: eta_fast(c.cfg, (out.get("art_queue") or {}).get("pending")))
+
+    def _art_worker():                                     # BUILD 142 Part 4: jobs waiting and nobody working them
+        from .. import art_worker
+        jd = cfgmod.path_of(c.cfg, "jobs")
+        r = art_worker.waiting_line(c.cfg, jd)
+        gone = art_worker.put_back(jd, dry_run=True)
+        if gone["put_back"] or gone["failed"]:
+            r["left_behind"] = {"put_back": gone["put_back"], "failed": gone["failed"],
+                                "line": gone["message"] + " (art around the clock does it when it next starts a worker)"}
+        return r
+    part("art_worker", _art_worker)
+
+    def _shelf():                                          # BUILD 142 Part 2: one line from the route plan and the picks
+        from ..threed import shelf_look
+        return shelf_look.plan_line(c.cfg, c.gid)
+    part("shelf", _shelf)
     read: dict = {}                                      # the list, read once and handed on (it was read three times)
 
-    def _world():
+    from ..suite import fast_status                     # BUILD 131 Part 6: the slow parts kept until what they read changes
+
+    def _slow():
+        from ..suite import approve_all
+        from ..threed import hybrid
         items, _ = world.merged(c.cfg, c.gid)
-        read["items"] = items
         est = world.estimate(c.cfg, c.gid, items)
-        ls = world.launcher_state(c.cfg, c.gid)
         counts: dict = {}
         for e in items:
             counts[e["shown"]] = counts.get(e["shown"], 0) + 1
-        from ..threed import hybrid
-        return {"running": ls.get("running"), "step": ls.get("step"), "item": ls.get("item"), "counts": counts,
-                "to_make": est["to_make"], "hours_left": round(est["seconds"] / 3600, 1), "time_left": est["words"],
-                "under_a_day": est["seconds"] < 24 * 3600,
-                "hybrid": hybrid.summary(items, c.cfg),             # BUILD 99: "hybrid: 1 waiting, ~2 h"
+        w = approve_all.world_plan(c.cfg, c.gid, items)
+        r = approve_all.review_plan(c.cfg, c.gid)
+        return {"counts": counts, "to_make": est["to_make"], "seconds": est["seconds"], "time_left": est["words"],
+                "hybrid": hybrid.summary(items, c.cfg), "world_list_waiting": w["count"], "review_waiting": r.get("count"),
+                "left_for_a_look": w.get("left")}
+
+    def _world():
+        slow, how = fast_status.cached(c.cfg, c.gid, "status_slow", _slow)
+        read["slow"], read["how"] = slow, how
+        ls = world.launcher_state(c.cfg, c.gid)
+        return {"running": ls.get("running"), "step": ls.get("step"), "item": ls.get("item"), "counts": slow["counts"],
+                "to_make": slow["to_make"], "hours_left": round(slow["seconds"] / 3600, 1), "time_left": slow["time_left"],
+                "under_a_day": slow["seconds"] < 24 * 3600,
+                "hybrid": slow["hybrid"],                           # BUILD 99: "hybrid: 1 waiting, ~2 h"
                 "last_stop": ls.get("last_stop"),                   # BUILD 99: why it last stopped, and the gap
-                "paused": (world.world_dir(c.cfg, c.gid) / "PAUSED").exists()}
+                "stop_line": fast_status.stop_line(ls),             # BUILD 131: who stopped it, and what to double-click
+                "paused": (world.world_dir(c.cfg, c.gid) / "PAUSED").exists(),
+                "cache": how}
     part("world_queue", _world)
 
     def _clock():
@@ -253,13 +282,25 @@ def _status(c: Ctx, inp: dict) -> dict:
 
     def _approvals():
         from ..suite import approve_all
-        w = approve_all.world_plan(c.cfg, c.gid, read.get("items"))
-        r = approve_all.review_plan(c.cfg, c.gid)
+        slow = read.get("slow") or {}
         s = approve_all.setting(c.cfg, c.gid)
-        return {"world_list_waiting": w["count"], "review_waiting": r.get("count"),
+        return {"world_list_waiting": slow.get("world_list_waiting"), "review_waiting": slow.get("review_waiting"),
                 "fable_may_approve": bool(s.get("on")) and "Claude Fable" in (s.get("assistants") or []),
-                "left_for_a_look": w.get("left")}
+                "left_for_a_look": slow.get("left_for_a_look"), "counted": "kept" if (read.get("how") or {}).get("cached") else "now"}
     part("approvals", _approvals)
+
+    def _honest():                                         # BUILD 131 Part 6: running only while the engine answers
+        aq = out.get("art_queue") or {}
+        r = fast_status.engine_line(int(aq.get("running") or 0), bool((out.get("comfyui") or {}).get("answering")))
+        mk = cfgmod.path_of(c.cfg, "jobs") / "WAITING_FOR_ENGINE.json"
+        if mk.exists():
+            try:
+                r["worker_waiting_since"] = json.loads(mk.read_text(encoding="utf-8")).get("since")
+            except (OSError, ValueError):
+                pass
+        return r
+    part("engine", _honest)
+    part("playable", lambda: fast_status.playable(c.cfg, c.gid))
     total = round(time.time() - t_all, 2)
     out["took_seconds"] = {"all": total, **took}
     slowest = max(took, key=took.get) if took else "-"

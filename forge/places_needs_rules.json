@@ -1,0 +1,3410 @@
+{
+ "_about": "What a built place needs before it stops being a greybox (BUILD 137 Part 1), read by forge/placesneeds.py. Data, not code; nothing here names a game. A kind script may declare its own slots in a module-level FIXTURES = {...} (a literal dict in the same shape as one entry of 'functions'); the script's own wins over this file. Sizes are metres [width, depth, height]: what is asked for comes with the size it must be, so nothing is checked for size afterwards. 'fit': 'under_ceiling' caps the height at the room's height less 0.3 m; 'wall_run' makes the width the room's long side less 2 m. 'per': place | room:<regex> (one set per matching room, regex on the room's name) | room_m2:<regex> (n per 100 m2 of matching rooms) | mark:<regex> (n per matching mark, times its count) | door. 'hero': one of a kind, left for the writer, never matched. Densities are things per 100 m2, the upper end of forge/threed/area_rules.json's targets where that file has the class (err on the side of more), eras multiply them.",
+ "variants": {
+  "fixture": 3,
+  "dressing": 5
+ },
+ "size_span": 1.6,
+ "eras": {
+  "peace": {
+   "times": 1.0,
+   "families": []
+  },
+  "war": {
+   "times": 1.15,
+   "families": [
+    {
+     "family": "war_kit",
+     "what": "military kit left about: ammunition crates, jerrycans, a field radio case, sandbags",
+     "share": 0.15,
+     "size": [
+      0.8,
+      0.5,
+      0.5
+     ]
+    }
+   ]
+  },
+  "after": {
+   "times": 0.85,
+   "families": [
+    {
+     "family": "ruin_debris",
+     "what": "debris of the fall: fallen ceiling board, broken furniture, scattered paper and glass",
+     "share": 0.3,
+     "size": [
+      1.2,
+      0.8,
+      0.3
+     ]
+    }
+   ]
+  }
+ },
+ "classes": {
+  "interior_home": {
+   "per_100m2": 35,
+   "families": [
+    {
+     "family": "home_furniture",
+     "what": "household furniture (side tables, chairs, a cabinet, a bench)",
+     "share": 0.3,
+     "size": [
+      0.9,
+      0.5,
+      0.8
+     ]
+    },
+    {
+     "family": "home_soft",
+     "what": "soft things (a rug, cushions, a throw, curtains bunched on a chair)",
+     "share": 0.15,
+     "size": [
+      1.6,
+      1.0,
+      0.1
+     ]
+    },
+    {
+     "family": "home_clutter",
+     "what": "everyday clutter (books, a basket, shoes, mugs, a radio, toys)",
+     "share": 0.35,
+     "size": [
+      0.35,
+      0.3,
+      0.3
+     ]
+    },
+    {
+     "family": "home_wall",
+     "what": "on the walls (framed photographs, a calendar, a clock, a mirror)",
+     "share": 0.2,
+     "size": [
+      0.5,
+      0.04,
+      0.5
+     ],
+     "wall": true
+    }
+   ]
+  },
+  "interior_shop": {
+   "per_100m2": 30,
+   "families": [
+    {
+     "family": "shop_stock",
+     "what": "goods on the shelves (boxes, cans, bottles, bags, in rows)",
+     "share": 0.45,
+     "size": [
+      0.6,
+      0.3,
+      0.3
+     ]
+    },
+    {
+     "family": "shop_display",
+     "what": "shop displays (a spinner rack, a dump bin, a cardboard stand, a basket stack)",
+     "share": 0.25,
+     "size": [
+      0.7,
+      0.6,
+      1.4
+     ]
+    },
+    {
+     "family": "shop_clutter",
+     "what": "behind the counter and in the corners (a stool, a mop, cartons, a fan)",
+     "share": 0.2,
+     "size": [
+      0.5,
+      0.5,
+      0.6
+     ]
+    },
+    {
+     "family": "shop_wall",
+     "what": "on the walls (price cards, a clock, posters, a licence in a frame)",
+     "share": 0.1,
+     "size": [
+      0.6,
+      0.03,
+      0.4
+     ],
+     "wall": true
+    }
+   ]
+  },
+  "interior_bar": {
+   "per_100m2": 35,
+   "families": [
+    {
+     "family": "bar_tables",
+     "what": "small tables with chairs or stools",
+     "share": 0.35,
+     "size": [
+      0.8,
+      0.8,
+      0.75
+     ]
+    },
+    {
+     "family": "bar_clutter",
+     "what": "glasses, bottles, ashtrays, a bucket of ice, menus",
+     "share": 0.35,
+     "size": [
+      0.3,
+      0.3,
+      0.3
+     ]
+    },
+    {
+     "family": "bar_wall",
+     "what": "on the walls (beer signs, a dartboard, photographs, a TV)",
+     "share": 0.3,
+     "size": [
+      0.7,
+      0.05,
+      0.5
+     ],
+     "wall": true
+    }
+   ]
+  },
+  "interior_civic": {
+   "per_100m2": 20,
+   "families": [
+    {
+     "family": "civic_furniture",
+     "what": "public-building furniture (benches, a filing cabinet, a notice stand, chairs)",
+     "share": 0.45,
+     "size": [
+      1.2,
+      0.5,
+      0.9
+     ]
+    },
+    {
+     "family": "civic_clutter",
+     "what": "papers, boxes of files, a coat stand, a water cooler, a bin",
+     "share": 0.35,
+     "size": [
+      0.45,
+      0.4,
+      0.6
+     ]
+    },
+    {
+     "family": "civic_wall",
+     "what": "on the walls (a flag, notices, a portrait, a map, a clock)",
+     "share": 0.2,
+     "size": [
+      0.8,
+      0.04,
+      0.6
+     ],
+     "wall": true
+    }
+   ]
+  },
+  "interior_workroom": {
+   "per_100m2": 30,
+   "families": [
+    {
+     "family": "work_furniture",
+     "what": "work furniture (a desk, a stool, a cabinet, a trolley)",
+     "share": 0.35,
+     "size": [
+      1.2,
+      0.6,
+      0.9
+     ]
+    },
+    {
+     "family": "work_clutter",
+     "what": "tools, parts, boxes, cables, a lamp, binders",
+     "share": 0.45,
+     "size": [
+      0.4,
+      0.3,
+      0.3
+     ]
+    },
+    {
+     "family": "work_wall",
+     "what": "on the walls (charts, a pegboard, a clipboard, a schedule)",
+     "share": 0.2,
+     "size": [
+      0.8,
+      0.05,
+      0.6
+     ],
+     "wall": true
+    }
+   ]
+  },
+  "interior_workshop": {
+   "per_100m2": 35,
+   "families": [
+    {
+     "family": "workshop_kit",
+     "what": "a working floor's kit (tool chests, drums, carts, stacked parts, hoses)",
+     "share": 0.55,
+     "size": [
+      0.9,
+      0.6,
+      1.0
+     ]
+    },
+    {
+     "family": "workshop_clutter",
+     "what": "small tools, rags, cans, buckets, offcuts",
+     "share": 0.45,
+     "size": [
+      0.4,
+      0.3,
+      0.3
+     ]
+    }
+   ]
+  },
+  "hall_industrial": {
+   "per_100m2": 8,
+   "families": [
+    {
+     "family": "industrial_kit",
+     "what": "a works floor's kit (pallets, drums, crates, a cart, a ladder, coiled hose, a cage of gas bottles)",
+     "share": 0.65,
+     "size": [
+      1.2,
+      1.0,
+      1.2
+     ]
+    },
+    {
+     "family": "industrial_wall",
+     "what": "on the walls and columns (safety signs, a fire point, a switchboard, a clock)",
+     "share": 0.15,
+     "size": [
+      0.6,
+      0.15,
+      0.6
+     ],
+     "wall": true
+    },
+    {
+     "family": "industrial_clutter",
+     "what": "small things on the floor (buckets, a toolbox, cones, cable)",
+     "share": 0.2,
+     "size": [
+      0.4,
+      0.4,
+      0.4
+     ]
+    }
+   ]
+  },
+  "hall_market": {
+   "per_100m2": 12,
+   "families": [
+    {
+     "family": "market_goods",
+     "what": "goods at the stalls (crates of produce, baskets, sacks, bolts of cloth, hanging pots)",
+     "share": 0.5,
+     "size": [
+      0.6,
+      0.4,
+      0.4
+     ]
+    },
+    {
+     "family": "market_furniture",
+     "what": "stools, trestles, a handcart, barrels, awning poles",
+     "share": 0.35,
+     "size": [
+      0.9,
+      0.7,
+      0.9
+     ]
+    },
+    {
+     "family": "market_signs",
+     "what": "hand-made stall signs and hanging lamps",
+     "share": 0.15,
+     "size": [
+      0.6,
+      0.05,
+      0.4
+     ],
+     "wall": true
+    }
+   ]
+  },
+  "walkway": {
+   "per_100m2": 6,
+   "families": [
+    {
+     "family": "walkway_kit",
+     "what": "along the way (lamps on poles, benches, barrels, a handcart, a water butt)",
+     "share": 0.6,
+     "size": [
+      0.8,
+      0.6,
+      1.0
+     ]
+    },
+    {
+     "family": "walkway_clutter",
+     "what": "small things at the edges (crates, a broom, rope, a bucket)",
+     "share": 0.4,
+     "size": [
+      0.4,
+      0.4,
+      0.4
+     ]
+    }
+   ]
+  },
+  "underground_corridor": {
+   "per_100m2": 4,
+   "families": [
+    {
+     "family": "corridor_services",
+     "what": "services along the wall (cable trays, pipe brackets, a fire hose reel, a phone box, a light)",
+     "share": 0.6,
+     "size": [
+      0.6,
+      0.25,
+      0.6
+     ],
+     "wall": true
+    },
+    {
+     "family": "corridor_clutter",
+     "what": "left in the corridor (a cart, a crate, a chair, a bin)",
+     "share": 0.4,
+     "size": [
+      0.7,
+      0.5,
+      0.8
+     ]
+    }
+   ]
+  },
+  "street": {
+   "per_100m2": 8,
+   "families": [
+    {
+     "family": "street_furniture",
+     "what": "street furniture (lamp posts, benches, bins, a hydrant, a newspaper box, a bus stop sign)",
+     "share": 0.45,
+     "size": [
+      0.6,
+      0.6,
+      1.2
+     ]
+    },
+    {
+     "family": "street_vehicles",
+     "what": "parked cars, a van, a bicycle against a post",
+     "share": 0.2,
+     "size": [
+      4.6,
+      1.9,
+      1.5
+     ]
+    },
+    {
+     "family": "street_clutter",
+     "what": "at the kerb and doorways (planters, crates, a sandwich board, trash bags)",
+     "share": 0.35,
+     "size": [
+      0.6,
+      0.5,
+      0.7
+     ]
+    }
+   ]
+  },
+  "ruin": {
+   "per_100m2": 14,
+   "families": [
+    {
+     "family": "ruin_rubble",
+     "what": "rubble heaps, fallen beams, burnt timber",
+     "share": 0.5,
+     "size": [
+      2.0,
+      1.5,
+      0.8
+     ]
+    },
+    {
+     "family": "ruin_left",
+     "what": "what was left behind (a burnt car, a twisted sign, a shopping cart, a mattress)",
+     "share": 0.5,
+     "size": [
+      1.5,
+      1.0,
+      1.0
+     ]
+    }
+   ]
+  },
+  "camp": {
+   "per_100m2": 20,
+   "families": [
+    {
+     "family": "camp_kit",
+     "what": "camp kit (packs, a cooler, folding chairs, a lantern, a cook pot, firewood)",
+     "share": 1.0,
+     "size": [
+      0.6,
+      0.4,
+      0.5
+     ]
+    }
+   ]
+  },
+  "forecourt": {
+   "per_100m2": 7,
+   "families": [
+    {
+     "family": "forecourt_kit",
+     "what": "at the forecourt's edges (bins, an ice chest, a propane cage, an air pump, a rack of oil)",
+     "share": 1.0,
+     "size": [
+      0.9,
+      0.7,
+      1.1
+     ]
+    }
+   ]
+  },
+  "open_lot": {
+   "per_100m2": 5,
+   "families": [
+    {
+     "family": "open_ground",
+     "what": "on open ground (a fence post, a rock, a stump, a tyre, a weed clump, a fallen sign)",
+     "share": 1.0,
+     "size": [
+      0.8,
+      0.8,
+      0.6
+     ]
+    }
+   ]
+  },
+  "fairground": {
+   "per_100m2": 12,
+   "families": [
+    {
+     "family": "fair_kit",
+     "what": "fairground things (bunting poles, a ticket booth, hay bales, prize stands, bins, string lights)",
+     "share": 1.0,
+     "size": [
+      1.0,
+      1.0,
+      1.4
+     ]
+    }
+   ]
+  },
+  "garden": {
+   "per_100m2": 14,
+   "families": [
+    {
+     "family": "garden_kit",
+     "what": "garden things (pots, a watering can, a bench, a trellis, a wheelbarrow, stakes)",
+     "share": 1.0,
+     "size": [
+      0.6,
+      0.5,
+      0.6
+     ]
+    }
+   ]
+  },
+  "verge": {
+   "per_100m2": 2,
+   "families": [
+    {
+     "family": "verge_kit",
+     "what": "by the road (mile markers, a guard rail end, a road sign, a wreck, tyre pieces)",
+     "share": 1.0,
+     "size": [
+      1.0,
+      0.5,
+      1.2
+     ]
+    }
+   ]
+  }
+ },
+ "room_classes": [
+  [
+   "corridor|spine|stair|vestibule|tunnel|walkway|causeway",
+   "underground_corridor"
+  ],
+  [
+   "kitchen|living|dining|parlour|bedroom|bath|flat|^hall$|upper hall|unit \\d+|^room \\d+$|house room|front rooms|core",
+   "interior_home"
+  ],
+  [
+   "office|lobby|booth|customs",
+   "interior_workroom"
+  ]
+ ],
+ "function_classes": {
+  "roadside_service": {
+   "gas_station": "interior_shop",
+   "general_store": "interior_shop",
+   "diner": "interior_bar",
+   "motel_strip": "interior_home",
+   "inn_small": "interior_home",
+   "*": "interior_shop"
+  },
+  "house": {
+   "*": "interior_home"
+  },
+  "civic": {
+   "bar": "interior_bar",
+   "lab": "interior_workroom",
+   "radio_station": "interior_workroom",
+   "headframe": "hall_industrial",
+   "memorial_square": "street",
+   "*": "interior_civic"
+  },
+  "industry": {
+   "control_room": "interior_workroom",
+   "lab": "interior_workroom",
+   "server_hall": "interior_workroom",
+   "*": "hall_industrial"
+  },
+  "military": {
+   "barricade": "street",
+   "port": "hall_industrial",
+   "flight_line": "hall_industrial",
+   "*": "interior_workroom"
+  },
+  "one_of_a_kind": {
+   "mart": "interior_shop",
+   "opera_house": "interior_civic",
+   "club_tower": "interior_home",
+   "roof_view": "interior_home",
+   "big_hole": "underground_corridor",
+   "*": "interior_civic"
+  },
+  "open_land": {
+   "camp": "camp",
+   "fairground": "fairground",
+   "garden": "garden",
+   "highway": "verge",
+   "*": "open_lot"
+  },
+  "underground": {
+   "facility": "interior_workroom",
+   "silo": "interior_workroom",
+   "vault": "interior_civic",
+   "tunnel": "underground_corridor",
+   "show_cave": "walkway",
+   "*": "underground_corridor"
+  },
+  "town_street": {
+   "ruin": "ruin",
+   "*": "street"
+  },
+  "room_and_pillar": {
+   "landing": "walkway",
+   "shops": "hall_market",
+   "rows": "walkway",
+   "old_workings": "hall_industrial",
+   "*": "walkway"
+  }
+ },
+ "hall_classes": {
+  "civic": "interior_civic",
+  "industry": "hall_industrial",
+  "military": "hall_industrial",
+  "one_of_a_kind": "interior_civic",
+  "town_street": "interior_shop"
+ },
+ "outdoor": {
+  "_about": "the walkable ground outside the rooms (walkable_m2 less the rooms' floor), dressed at this class's density; capped so a vast field does not ask for thousands",
+  "class_by_kind": {
+   "roadside_service": "forecourt",
+   "house": "garden",
+   "civic": "street",
+   "industry": "open_lot",
+   "military": "open_lot",
+   "one_of_a_kind": "street",
+   "town_street": "street",
+   "open_land": null,
+   "underground": null,
+   "room_and_pillar": null
+  },
+  "cap_m2": 4000,
+  "cap_by_class": {
+   "forecourt": 600,
+   "garden": 1500,
+   "street": 4000,
+   "open_lot": 4000,
+   "verge": 4000
+  }
+ },
+ "functions": {
+  "roadside_service:gas_station": [
+   {
+    "slot": "fuel_pump",
+    "what": "a fuel pump on its island",
+    "per": "mark:pump island",
+    "n": 2,
+    "size": [
+     0.9,
+     0.6,
+     1.9
+    ]
+   },
+   {
+    "slot": "checkout_counter",
+    "what": "a checkout counter with a cash register",
+    "per": "room:^front$",
+    "n": 1,
+    "size": [
+     2.4,
+     0.7,
+     1.0
+    ]
+   },
+   {
+    "slot": "shop_gondola",
+    "what": "a double-sided shop shelving gondola",
+    "per": "room_m2:^front$",
+    "n": 4,
+    "size": [
+     2.4,
+     0.9,
+     1.5
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "drinks_cooler",
+    "what": "a glass-door drinks cooler run along a wall",
+    "per": "room:^front$",
+    "n": 1,
+    "size": [
+     3.6,
+     0.8,
+     2.1
+    ],
+    "fit": "under_ceiling",
+    "route": "glass"
+   },
+   {
+    "slot": "stock_shelving",
+    "what": "steel stock-room shelving",
+    "per": "room:^back$",
+    "n": 2,
+    "size": [
+     1.8,
+     0.6,
+     2.0
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "toilet",
+    "what": "a toilet",
+    "per": "room:restroom",
+    "n": 1,
+    "size": [
+     0.4,
+     0.7,
+     0.8
+    ]
+   },
+   {
+    "slot": "wash_basin",
+    "what": "a wall-hung wash basin",
+    "per": "room:restroom",
+    "n": 1,
+    "size": [
+     0.55,
+     0.45,
+     0.85
+    ]
+   },
+   {
+    "slot": "ice_chest",
+    "what": "an ice chest freezer outside the door",
+    "per": "place",
+    "n": 1,
+    "size": [
+     1.2,
+     0.8,
+     1.2
+    ]
+   },
+   {
+    "slot": "propane_cage",
+    "what": "a propane exchange cage",
+    "per": "place",
+    "n": 1,
+    "size": [
+     1.5,
+     0.8,
+     1.6
+    ]
+   },
+   {
+    "slot": "air_pump",
+    "what": "a coin air pump on a post",
+    "per": "place",
+    "n": 1,
+    "size": [
+     0.5,
+     0.4,
+     1.4
+    ]
+   },
+   {
+    "slot": "price_sign",
+    "what": "a tall price sign by the road",
+    "per": "place",
+    "n": 1,
+    "size": [
+     2.4,
+     0.4,
+     6.0
+    ],
+    "route": "lettered"
+   },
+   {
+    "slot": "trash_can",
+    "what": "a forecourt trash can",
+    "per": "mark:pump island",
+    "n": 1,
+    "size": [
+     0.6,
+     0.6,
+     1.0
+    ]
+   }
+  ],
+  "roadside_service:general_store": [
+   {
+    "slot": "store_counter",
+    "what": "a long wooden store counter with a cash register",
+    "per": "room:^front$",
+    "n": 1,
+    "size": [
+     3.0,
+     0.8,
+     1.0
+    ]
+   },
+   {
+    "slot": "store_shelving",
+    "what": "tall wooden store shelving along a wall",
+    "per": "room_m2:^front$",
+    "n": 3,
+    "size": [
+     2.4,
+     0.5,
+     2.2
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "display_table",
+    "what": "a store display table",
+    "per": "room_m2:^front$",
+    "n": 2,
+    "size": [
+     1.6,
+     0.9,
+     0.8
+    ]
+   },
+   {
+    "slot": "cracker_barrel",
+    "what": "a barrel of goods by the counter",
+    "per": "room:^front$",
+    "n": 2,
+    "size": [
+     0.6,
+     0.6,
+     0.8
+    ]
+   },
+   {
+    "slot": "stock_shelving",
+    "what": "steel stock-room shelving",
+    "per": "room:^back$",
+    "n": 2,
+    "size": [
+     1.8,
+     0.6,
+     2.0
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "toilet",
+    "what": "a toilet",
+    "per": "room:restroom",
+    "n": 1,
+    "size": [
+     0.4,
+     0.7,
+     0.8
+    ]
+   },
+   {
+    "slot": "wash_basin",
+    "what": "a wall-hung wash basin",
+    "per": "room:restroom",
+    "n": 1,
+    "size": [
+     0.55,
+     0.45,
+     0.85
+    ]
+   },
+   {
+    "slot": "porch_bench",
+    "what": "a bench by the store's front door",
+    "per": "place",
+    "n": 1,
+    "size": [
+     1.6,
+     0.5,
+     0.9
+    ]
+   }
+  ],
+  "roadside_service:diner": [
+   {
+    "slot": "diner_counter_stool",
+    "what": "a chrome counter stool",
+    "per": "room:^front$",
+    "n": 8,
+    "size": [
+     0.4,
+     0.4,
+     0.75
+    ]
+   },
+   {
+    "slot": "diner_counter",
+    "what": "a diner counter with a pie case",
+    "per": "room:^front$",
+    "n": 1,
+    "size": [
+     5.0,
+     0.7,
+     1.05
+    ]
+   },
+   {
+    "slot": "diner_booth",
+    "what": "a diner booth (two benches and a table)",
+    "per": "room_m2:^front$",
+    "n": 4,
+    "size": [
+     1.8,
+     1.2,
+     1.1
+    ]
+   },
+   {
+    "slot": "griddle",
+    "what": "a commercial flat-top griddle",
+    "per": "room:^back$",
+    "n": 1,
+    "size": [
+     1.2,
+     0.8,
+     0.9
+    ]
+   },
+   {
+    "slot": "fryer",
+    "what": "a commercial deep fryer",
+    "per": "room:^back$",
+    "n": 1,
+    "size": [
+     0.5,
+     0.8,
+     0.9
+    ]
+   },
+   {
+    "slot": "prep_table",
+    "what": "a stainless steel prep table",
+    "per": "room:^back$",
+    "n": 2,
+    "size": [
+     1.8,
+     0.75,
+     0.9
+    ]
+   },
+   {
+    "slot": "toilet",
+    "what": "a toilet",
+    "per": "room:restroom",
+    "n": 1,
+    "size": [
+     0.4,
+     0.7,
+     0.8
+    ]
+   },
+   {
+    "slot": "wash_basin",
+    "what": "a wall-hung wash basin",
+    "per": "room:restroom",
+    "n": 1,
+    "size": [
+     0.55,
+     0.45,
+     0.85
+    ]
+   }
+  ],
+  "roadside_service:motel_strip": [
+   {
+    "slot": "motel_bed",
+    "what": "a motel double bed with a bedspread",
+    "per": "room:^unit",
+    "n": 1,
+    "size": [
+     1.4,
+     2.0,
+     0.6
+    ]
+   },
+   {
+    "slot": "nightstand",
+    "what": "a nightstand with a lamp",
+    "per": "room:^unit",
+    "n": 1,
+    "size": [
+     0.5,
+     0.45,
+     0.6
+    ]
+   },
+   {
+    "slot": "motel_dresser_tv",
+    "what": "a low dresser with a TV on it",
+    "per": "room:^unit",
+    "n": 1,
+    "size": [
+     1.4,
+     0.5,
+     1.2
+    ]
+   },
+   {
+    "slot": "motel_chair",
+    "what": "a motel armchair",
+    "per": "room:^unit",
+    "n": 1,
+    "size": [
+     0.7,
+     0.7,
+     0.85
+    ]
+   },
+   {
+    "slot": "front_desk",
+    "what": "a motel front desk with a key board behind it",
+    "per": "room:office|lobby",
+    "n": 1,
+    "size": [
+     2.2,
+     0.7,
+     1.05
+    ]
+   },
+   {
+    "slot": "ice_machine",
+    "what": "an ice machine",
+    "per": "place",
+    "n": 1,
+    "size": [
+     0.8,
+     0.8,
+     1.8
+    ]
+   },
+   {
+    "slot": "vending_machine",
+    "what": "a drinks vending machine",
+    "per": "place",
+    "n": 1,
+    "size": [
+     0.9,
+     0.8,
+     1.8
+    ]
+   },
+   {
+    "slot": "parking_stop",
+    "what": "a concrete parking stop",
+    "per": "room:^unit 1",
+    "n": 1,
+    "size": [
+     1.8,
+     0.2,
+     0.15
+    ]
+   }
+  ],
+  "roadside_service:inn_small": [
+   {
+    "slot": "inn_bed",
+    "what": "an old wooden bed",
+    "per": "room:^room \\d",
+    "n": 1,
+    "size": [
+     1.4,
+     2.0,
+     0.9
+    ]
+   },
+   {
+    "slot": "wardrobe",
+    "what": "a wooden wardrobe",
+    "per": "room:^room \\d",
+    "n": 1,
+    "size": [
+     1.0,
+     0.6,
+     1.9
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "washstand",
+    "what": "a washstand with a jug and bowl",
+    "per": "room:^room \\d",
+    "n": 1,
+    "size": [
+     0.7,
+     0.45,
+     0.8
+    ]
+   },
+   {
+    "slot": "parlour_sofa",
+    "what": "an old sofa",
+    "per": "room:parlour",
+    "n": 1,
+    "size": [
+     2.0,
+     0.9,
+     0.85
+    ]
+   },
+   {
+    "slot": "armchair",
+    "what": "an armchair",
+    "per": "room:parlour",
+    "n": 2,
+    "size": [
+     0.8,
+     0.8,
+     0.95
+    ]
+   },
+   {
+    "slot": "front_desk",
+    "what": "an inn's front desk with a bell",
+    "per": "room:lobby|office",
+    "n": 1,
+    "size": [
+     1.8,
+     0.6,
+     1.05
+    ]
+   }
+  ],
+  "house:*": [
+   {
+    "slot": "kitchen_range",
+    "what": "a kitchen range (stove and oven)",
+    "per": "room:kitchen",
+    "n": 1,
+    "size": [
+     0.76,
+     0.65,
+     0.9
+    ]
+   },
+   {
+    "slot": "refrigerator",
+    "what": "a refrigerator",
+    "per": "room:kitchen",
+    "n": 1,
+    "size": [
+     0.8,
+     0.75,
+     1.75
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "kitchen_cabinets",
+    "what": "a run of base cabinets with a sink and a worktop",
+    "per": "room:kitchen",
+    "n": 1,
+    "size": [
+     3.0,
+     0.65,
+     0.9
+    ]
+   },
+   {
+    "slot": "kitchen_table",
+    "what": "a kitchen table with four chairs",
+    "per": "room:kitchen",
+    "n": 1,
+    "size": [
+     1.4,
+     0.9,
+     0.75
+    ]
+   },
+   {
+    "slot": "bathtub",
+    "what": "a bathtub",
+    "per": "room:bath",
+    "n": 1,
+    "size": [
+     1.6,
+     0.75,
+     0.55
+    ]
+   },
+   {
+    "slot": "toilet",
+    "what": "a toilet",
+    "per": "room:bath",
+    "n": 1,
+    "size": [
+     0.4,
+     0.7,
+     0.8
+    ]
+   },
+   {
+    "slot": "bath_vanity",
+    "what": "a bathroom vanity with a basin and mirror",
+    "per": "room:bath",
+    "n": 1,
+    "size": [
+     0.8,
+     0.5,
+     0.85
+    ]
+   },
+   {
+    "slot": "double_bed",
+    "what": "a double bed made up with sheets and blankets",
+    "per": "room:bedroom",
+    "n": 1,
+    "size": [
+     1.4,
+     2.0,
+     0.6
+    ]
+   },
+   {
+    "slot": "dresser",
+    "what": "a chest of drawers",
+    "per": "room:bedroom",
+    "n": 1,
+    "size": [
+     1.0,
+     0.5,
+     1.0
+    ]
+   },
+   {
+    "slot": "nightstand",
+    "what": "a nightstand with a lamp",
+    "per": "room:bedroom",
+    "n": 1,
+    "size": [
+     0.5,
+     0.45,
+     0.6
+    ]
+   },
+   {
+    "slot": "sofa",
+    "what": "a living-room sofa",
+    "per": "room:living",
+    "n": 1,
+    "size": [
+     2.0,
+     0.9,
+     0.85
+    ]
+   },
+   {
+    "slot": "armchair",
+    "what": "an armchair",
+    "per": "room:living|parlour",
+    "n": 1,
+    "size": [
+     0.8,
+     0.8,
+     0.95
+    ]
+   },
+   {
+    "slot": "coffee_table",
+    "what": "a coffee table",
+    "per": "room:living",
+    "n": 1,
+    "size": [
+     1.1,
+     0.6,
+     0.45
+    ]
+   },
+   {
+    "slot": "tv_console",
+    "what": "a TV on a low console",
+    "per": "room:living",
+    "n": 1,
+    "size": [
+     1.4,
+     0.45,
+     1.1
+    ]
+   },
+   {
+    "slot": "bookcase",
+    "what": "a bookcase full of books",
+    "per": "room:living|parlour",
+    "n": 1,
+    "size": [
+     0.9,
+     0.35,
+     1.9
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "dining_table",
+    "what": "a dining table with six chairs",
+    "per": "room:dining",
+    "n": 1,
+    "size": [
+     1.8,
+     0.95,
+     0.75
+    ]
+   },
+   {
+    "slot": "sideboard",
+    "what": "a sideboard",
+    "per": "room:dining",
+    "n": 1,
+    "size": [
+     1.6,
+     0.45,
+     0.9
+    ]
+   },
+   {
+    "slot": "coat_rack",
+    "what": "a coat rack with coats",
+    "per": "room:^hall$",
+    "n": 1,
+    "size": [
+     0.5,
+     0.5,
+     1.8
+    ]
+   },
+   {
+    "slot": "flat_sofa",
+    "what": "a small apartment sofa",
+    "per": "room:flat \\d living",
+    "n": 1,
+    "size": [
+     1.7,
+     0.85,
+     0.85
+    ]
+   },
+   {
+    "slot": "flat_bed",
+    "what": "an apartment bed",
+    "per": "room:flat \\d bedroom",
+    "n": 1,
+    "size": [
+     1.4,
+     2.0,
+     0.55
+    ]
+   },
+   {
+    "slot": "mailbox",
+    "what": "a mailbox on a post",
+    "per": "place",
+    "n": 1,
+    "size": [
+     0.5,
+     0.25,
+     1.2
+    ]
+   },
+   {
+    "slot": "trash_cans",
+    "what": "a pair of household trash cans",
+    "per": "place",
+    "n": 1,
+    "size": [
+     1.4,
+     0.7,
+     1.1
+    ]
+   }
+  ],
+  "civic:school": [
+   {
+    "slot": "student_desk",
+    "what": "a school student desk with its chair",
+    "per": "room_m2:room",
+    "n": 12,
+    "size": [
+     0.7,
+     0.55,
+     0.75
+    ]
+   },
+   {
+    "slot": "teacher_desk",
+    "what": "a teacher's desk",
+    "per": "room:room",
+    "n": 1,
+    "size": [
+     1.5,
+     0.75,
+     0.76
+    ]
+   },
+   {
+    "slot": "chalkboard",
+    "what": "a wall chalkboard",
+    "per": "room:room",
+    "n": 1,
+    "size": [
+     3.0,
+     0.08,
+     1.2
+    ],
+    "route": "lettered"
+   },
+   {
+    "slot": "school_lockers",
+    "what": "a bank of school lockers",
+    "per": "room:corridor",
+    "n": 4,
+    "size": [
+     1.8,
+     0.45,
+     1.8
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "cafeteria_table",
+    "what": "a long cafeteria table with benches",
+    "per": "room_m2:hall",
+    "n": 3,
+    "size": [
+     3.0,
+     1.6,
+     0.75
+    ]
+   }
+  ],
+  "civic:church_kitchen": [
+   {
+    "slot": "pew",
+    "what": "a wooden church pew",
+    "per": "room_m2:hall",
+    "n": 8,
+    "size": [
+     3.0,
+     0.6,
+     0.9
+    ]
+   },
+   {
+    "slot": "pulpit",
+    "what": "a wooden pulpit",
+    "per": "room:hall",
+    "n": 1,
+    "size": [
+     0.9,
+     0.7,
+     1.2
+    ]
+   },
+   {
+    "slot": "altar_table",
+    "what": "an altar table with a cloth",
+    "per": "room:hall",
+    "n": 1,
+    "size": [
+     1.8,
+     0.8,
+     0.95
+    ]
+   },
+   {
+    "slot": "kitchen_range_big",
+    "what": "a church kitchen's big range",
+    "per": "room:room 1",
+    "n": 1,
+    "size": [
+     1.2,
+     0.8,
+     0.9
+    ]
+   },
+   {
+    "slot": "folding_table",
+    "what": "a folding banquet table",
+    "per": "room_m2:room",
+    "n": 3,
+    "size": [
+     1.8,
+     0.75,
+     0.74
+    ]
+   }
+  ],
+  "civic:bar": [
+   {
+    "slot": "bar_stool",
+    "what": "a bar stool",
+    "per": "room:hall",
+    "n": 10,
+    "size": [
+     0.4,
+     0.4,
+     0.75
+    ]
+   },
+   {
+    "slot": "back_bar",
+    "what": "a back-bar shelving unit with bottles and a mirror",
+    "per": "room:hall",
+    "n": 1,
+    "size": [
+     4.0,
+     0.45,
+     2.2
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "pool_table",
+    "what": "a pool table",
+    "per": "room:hall",
+    "n": 1,
+    "size": [
+     2.6,
+     1.5,
+     0.8
+    ]
+   },
+   {
+    "slot": "jukebox",
+    "what": "a jukebox",
+    "per": "room:hall",
+    "n": 1,
+    "size": [
+     0.95,
+     0.7,
+     1.55
+    ]
+   }
+  ],
+  "civic:assembly": [
+   {
+    "slot": "folding_chair",
+    "what": "a metal folding chair",
+    "per": "room_m2:hall",
+    "n": 40,
+    "size": [
+     0.45,
+     0.45,
+     0.8
+    ]
+   },
+   {
+    "slot": "lectern",
+    "what": "a lectern",
+    "per": "room:hall",
+    "n": 1,
+    "size": [
+     0.6,
+     0.5,
+     1.2
+    ]
+   },
+   {
+    "slot": "flag_stand",
+    "what": "a flag on a floor stand",
+    "per": "room:hall",
+    "n": 2,
+    "size": [
+     0.5,
+     0.5,
+     2.4
+    ],
+    "fit": "under_ceiling"
+   }
+  ],
+  "civic:hospital_ward": [
+   {
+    "slot": "hospital_bed",
+    "what": "a hospital bed",
+    "per": "room:room",
+    "n": 2,
+    "size": [
+     1.0,
+     2.1,
+     0.9
+    ]
+   },
+   {
+    "slot": "iv_stand",
+    "what": "an IV stand",
+    "per": "room:room",
+    "n": 2,
+    "size": [
+     0.5,
+     0.5,
+     1.9
+    ]
+   },
+   {
+    "slot": "bedside_cabinet",
+    "what": "a bedside cabinet",
+    "per": "room:room",
+    "n": 2,
+    "size": [
+     0.5,
+     0.45,
+     0.8
+    ]
+   },
+   {
+    "slot": "nurse_station",
+    "what": "a nurses' station counter",
+    "per": "room:hall",
+    "n": 1,
+    "size": [
+     3.0,
+     0.8,
+     1.05
+    ]
+   },
+   {
+    "slot": "ward_bed_hall",
+    "what": "a hospital bed",
+    "per": "room_m2:hall",
+    "n": 4,
+    "size": [
+     1.0,
+     2.1,
+     0.9
+    ]
+   }
+  ],
+  "civic:lab": [
+   {
+    "slot": "lab_stool",
+    "what": "a lab stool",
+    "per": "room_m2:hall",
+    "n": 6,
+    "size": [
+     0.4,
+     0.4,
+     0.65
+    ]
+   },
+   {
+    "slot": "fume_hood",
+    "what": "a fume hood",
+    "per": "room:room",
+    "n": 1,
+    "size": [
+     1.5,
+     0.8,
+     2.4
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "lab_equipment",
+    "what": "lab equipment on a bench (a microscope, glassware, a centrifuge)",
+    "per": "room_m2:hall",
+    "n": 6,
+    "size": [
+     0.5,
+     0.4,
+     0.45
+    ]
+   },
+   {
+    "slot": "lab_cabinet",
+    "what": "a tall lab storage cabinet",
+    "per": "room:room",
+    "n": 2,
+    "size": [
+     0.9,
+     0.5,
+     1.9
+    ],
+    "fit": "under_ceiling"
+   }
+  ],
+  "civic:headframe": [
+   {
+    "slot": "sheave_wheel",
+    "what": "a headframe's sheave wheel",
+    "per": "mark:headframe",
+    "n": 2,
+    "size": [
+     3.0,
+     0.5,
+     3.0
+    ]
+   },
+   {
+    "slot": "hoist_winder",
+    "what": "a mine hoist winding drum and its engine",
+    "per": "room:hall",
+    "n": 1,
+    "size": [
+     4.0,
+     3.0,
+     3.0
+    ]
+   },
+   {
+    "slot": "ore_cart",
+    "what": "an ore cart on rails",
+    "per": "place",
+    "n": 3,
+    "size": [
+     1.6,
+     0.9,
+     1.1
+    ]
+   }
+  ],
+  "civic:gallery": [
+   {
+    "slot": "framed_painting",
+    "what": "a framed painting on the wall",
+    "per": "room_m2:hall|room",
+    "n": 4,
+    "size": [
+     1.0,
+     0.06,
+     0.8
+    ],
+    "route": "flat"
+   },
+   {
+    "slot": "gallery_bench",
+    "what": "a gallery bench",
+    "per": "room:hall",
+    "n": 2,
+    "size": [
+     1.6,
+     0.5,
+     0.45
+    ]
+   },
+   {
+    "slot": "plinth_sculpture",
+    "what": "a small sculpture on a plinth",
+    "per": "room:room",
+    "n": 1,
+    "size": [
+     0.6,
+     0.6,
+     1.6
+    ]
+   }
+  ],
+  "civic:memorial_square": [
+   {
+    "slot": "memorial_statue",
+    "what": "the statue on its plinth",
+    "per": "mark:plinth",
+    "n": 1,
+    "size": [
+     1.5,
+     1.5,
+     3.0
+    ],
+    "hero": true
+   },
+   {
+    "slot": "park_bench",
+    "what": "a park bench",
+    "per": "place",
+    "n": 6,
+    "size": [
+     1.8,
+     0.6,
+     0.85
+    ]
+   },
+   {
+    "slot": "planter",
+    "what": "a large stone planter",
+    "per": "place",
+    "n": 6,
+    "size": [
+     1.2,
+     1.2,
+     0.8
+    ]
+   },
+   {
+    "slot": "flag_pole",
+    "what": "a flag pole",
+    "per": "place",
+    "n": 1,
+    "size": [
+     0.4,
+     0.4,
+     9.0
+    ]
+   }
+  ],
+  "civic:courthouse": [
+   {
+    "slot": "jury_chair",
+    "what": "a jury box chair",
+    "per": "room:hall",
+    "n": 12,
+    "size": [
+     0.55,
+     0.55,
+     1.0
+    ]
+   },
+   {
+    "slot": "court_bench",
+    "what": "a public gallery bench",
+    "per": "room_m2:hall",
+    "n": 4,
+    "size": [
+     3.0,
+     0.6,
+     0.9
+    ]
+   },
+   {
+    "slot": "judge_chair",
+    "what": "a judge's high-backed chair",
+    "per": "room:hall",
+    "n": 1,
+    "size": [
+     0.7,
+     0.7,
+     1.4
+    ]
+   },
+   {
+    "slot": "counsel_table",
+    "what": "a counsel table with chairs",
+    "per": "room:hall",
+    "n": 2,
+    "size": [
+     2.0,
+     0.9,
+     0.76
+    ]
+   }
+  ],
+  "civic:gym": [
+   {
+    "slot": "weight_bench",
+    "what": "a weight bench with a barbell rack",
+    "per": "room_m2:hall",
+    "n": 2,
+    "size": [
+     1.8,
+     1.2,
+     1.4
+    ]
+   },
+   {
+    "slot": "punching_bag",
+    "what": "a hanging punching bag",
+    "per": "room_m2:hall",
+    "n": 1,
+    "size": [
+     0.6,
+     0.6,
+     1.8
+    ]
+   },
+   {
+    "slot": "gym_mat",
+    "what": "a gym floor mat",
+    "per": "room_m2:hall",
+    "n": 2,
+    "size": [
+     2.0,
+     1.0,
+     0.05
+    ]
+   }
+  ],
+  "civic:shelter": [
+   {
+    "slot": "cot",
+    "what": "a folding cot with a blanket",
+    "per": "room_m2:hall|room",
+    "n": 6,
+    "size": [
+     0.8,
+     1.9,
+     0.45
+    ]
+   },
+   {
+    "slot": "kennel_gate",
+    "what": "a kennel run's mesh gate",
+    "per": "mark:kennel",
+    "n": 6,
+    "size": [
+     1.0,
+     0.1,
+     1.2
+    ]
+   },
+   {
+    "slot": "supply_shelving",
+    "what": "shelving with supplies",
+    "per": "room:room",
+    "n": 2,
+    "size": [
+     1.8,
+     0.6,
+     2.0
+    ],
+    "fit": "under_ceiling"
+   }
+  ],
+  "civic:orphanage": [
+   {
+    "slot": "child_bed",
+    "what": "a narrow child's bed",
+    "per": "room:room",
+    "n": 4,
+    "size": [
+     0.9,
+     1.8,
+     0.55
+    ]
+   },
+   {
+    "slot": "toy_chest",
+    "what": "a wooden toy chest",
+    "per": "room:room",
+    "n": 1,
+    "size": [
+     0.9,
+     0.5,
+     0.55
+    ]
+   },
+   {
+    "slot": "dining_table_long",
+    "what": "a long dining table with benches",
+    "per": "room_m2:hall",
+    "n": 2,
+    "size": [
+     3.0,
+     1.6,
+     0.75
+    ]
+   }
+  ],
+  "civic:radio_station": [
+   {
+    "slot": "mixing_console",
+    "what": "a radio studio mixing console",
+    "per": "room:room 1",
+    "n": 1,
+    "size": [
+     1.6,
+     0.8,
+     1.0
+    ]
+   },
+   {
+    "slot": "microphone_boom",
+    "what": "a studio microphone on a boom stand",
+    "per": "room:room",
+    "n": 2,
+    "size": [
+     0.5,
+     0.5,
+     1.6
+    ]
+   },
+   {
+    "slot": "transmitter_rack",
+    "what": "a transmitter equipment rack",
+    "per": "room:hall",
+    "n": 4,
+    "size": [
+     0.6,
+     0.8,
+     2.0
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "record_shelf",
+    "what": "a shelf of records",
+    "per": "room:room",
+    "n": 1,
+    "size": [
+     1.8,
+     0.4,
+     1.8
+    ],
+    "fit": "under_ceiling"
+   }
+  ],
+  "civic:bank": [
+   {
+    "slot": "teller_station",
+    "what": "a teller station with a window grille",
+    "per": "room:hall",
+    "n": 4,
+    "size": [
+     1.4,
+     0.7,
+     1.4
+    ]
+   },
+   {
+    "slot": "vault_door",
+    "what": "a round bank vault door",
+    "per": "mark:vault",
+    "n": 1,
+    "size": [
+     2.2,
+     0.6,
+     2.2
+    ]
+   },
+   {
+    "slot": "bank_desk",
+    "what": "a bank officer's desk",
+    "per": "room:room",
+    "n": 1,
+    "size": [
+     1.5,
+     0.8,
+     0.76
+    ]
+   },
+   {
+    "slot": "waiting_chairs",
+    "what": "a row of waiting chairs",
+    "per": "room:hall",
+    "n": 2,
+    "size": [
+     2.0,
+     0.6,
+     0.85
+    ]
+   }
+  ],
+  "civic:*": [
+   {
+    "slot": "office_desk",
+    "what": "an office desk with a chair",
+    "per": "room:room",
+    "n": 1,
+    "size": [
+     1.4,
+     0.75,
+     0.76
+    ]
+   },
+   {
+    "slot": "filing_cabinet",
+    "what": "a filing cabinet",
+    "per": "room:room",
+    "n": 1,
+    "size": [
+     0.5,
+     0.65,
+     1.3
+    ]
+   },
+   {
+    "slot": "bench_seat",
+    "what": "a public bench",
+    "per": "room_m2:hall",
+    "n": 2,
+    "size": [
+     1.8,
+     0.5,
+     0.45
+    ]
+   }
+  ],
+  "industry:mill": [
+   {
+    "slot": "mill_machine",
+    "what": "a mill machine (a loom or a spinning frame)",
+    "per": "room_m2:hall",
+    "n": 3,
+    "size": [
+     3.0,
+     1.5,
+     1.6
+    ]
+   },
+   {
+    "slot": "bale_cart",
+    "what": "a cart of bales",
+    "per": "room_m2:hall",
+    "n": 1,
+    "size": [
+     1.4,
+     0.9,
+     1.2
+    ]
+   }
+  ],
+  "industry:server_hall": [
+   {
+    "slot": "server_rack_front",
+    "what": "a server rack's front (doors and blinking units)",
+    "per": "room_m2:hall",
+    "n": 6,
+    "size": [
+     0.6,
+     1.1,
+     2.2
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "crac_unit",
+    "what": "a computer-room air conditioner",
+    "per": "room:hall",
+    "n": 2,
+    "size": [
+     2.0,
+     0.9,
+     1.95
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "cable_tray",
+    "what": "an overhead cable tray section",
+    "per": "room_m2:hall",
+    "n": 2,
+    "size": [
+     3.0,
+     0.4,
+     0.1
+    ]
+   }
+  ],
+  "industry:control_room": [
+   {
+    "slot": "console_chair",
+    "what": "an operator's chair",
+    "per": "mark:consoles",
+    "n": 6,
+    "size": [
+     0.6,
+     0.6,
+     1.1
+    ]
+   },
+   {
+    "slot": "console_screens",
+    "what": "screens and phones on the consoles",
+    "per": "mark:consoles",
+    "n": 6,
+    "size": [
+     0.6,
+     0.3,
+     0.5
+    ]
+   },
+   {
+    "slot": "panel_gauges",
+    "what": "a back panel section with gauges and switches",
+    "per": "mark:panels",
+    "n": 4,
+    "size": [
+     1.2,
+     0.2,
+     2.2
+    ]
+   }
+  ],
+  "industry:reactor_hall": [
+   {
+    "slot": "refuelling_mast",
+    "what": "the refuelling machine's mast on the bridge",
+    "per": "mark:refuelling bridge",
+    "n": 1,
+    "size": [
+     3.0,
+     3.0,
+     6.0
+    ]
+   },
+   {
+    "slot": "tool_rack",
+    "what": "a long-handled tool rack",
+    "per": "room:hall",
+    "n": 2,
+    "size": [
+     2.0,
+     0.5,
+     2.2
+    ]
+   },
+   {
+    "slot": "radiation_sign",
+    "what": "a radiation warning sign on a stand",
+    "per": "room:hall",
+    "n": 4,
+    "size": [
+     0.6,
+     0.4,
+     1.4
+    ],
+    "route": "lettered"
+   }
+  ],
+  "industry:turbine_hall": [
+   {
+    "slot": "turbine_valve",
+    "what": "a big steam valve with a hand wheel",
+    "per": "mark:turbine",
+    "n": 4,
+    "size": [
+     1.2,
+     1.2,
+     1.6
+    ]
+   },
+   {
+    "slot": "gauge_board",
+    "what": "a gauge board on a stand",
+    "per": "mark:turbine",
+    "n": 2,
+    "size": [
+     1.0,
+     0.4,
+     1.8
+    ]
+   },
+   {
+    "slot": "crane_hook",
+    "what": "an overhead crane hook block",
+    "per": "mark:crane",
+    "n": 1,
+    "size": [
+     0.8,
+     0.6,
+     1.4
+    ]
+   }
+  ],
+  "industry:powerhouse": [
+   {
+    "slot": "boiler_front",
+    "what": "a boiler's firing front (doors and gauges)",
+    "per": "mark:boilers",
+    "n": 3,
+    "size": [
+     3.0,
+     0.8,
+     3.0
+    ]
+   },
+   {
+    "slot": "coal_cart",
+    "what": "a coal cart",
+    "per": "room:hall",
+    "n": 3,
+    "size": [
+     1.4,
+     0.9,
+     1.0
+    ]
+   }
+  ],
+  "industry:warehouse": [
+   {
+    "slot": "pallet_racking",
+    "what": "a bay of pallet racking",
+    "per": "room_m2:hall",
+    "n": 2,
+    "size": [
+     2.7,
+     1.1,
+     5.0
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "forklift",
+    "what": "a forklift",
+    "per": "room:hall",
+    "n": 1,
+    "size": [
+     2.5,
+     1.2,
+     2.1
+    ]
+   }
+  ],
+  "industry:foundry": [
+   {
+    "slot": "crucible",
+    "what": "a foundry crucible furnace",
+    "per": "room:hall",
+    "n": 1,
+    "size": [
+     2.0,
+     2.0,
+     2.0
+    ]
+   },
+   {
+    "slot": "ladle",
+    "what": "a pouring ladle hanging from the crane",
+    "per": "mark:crane",
+    "n": 1,
+    "size": [
+     1.4,
+     1.4,
+     1.8
+    ]
+   },
+   {
+    "slot": "mould_flask",
+    "what": "a stack of sand-casting mould flasks",
+    "per": "room_m2:hall",
+    "n": 2,
+    "size": [
+     1.2,
+     1.0,
+     0.8
+    ]
+   },
+   {
+    "slot": "pit_cover",
+    "what": "a steel pit cover",
+    "per": "mark:pit",
+    "n": 2,
+    "size": [
+     5.0,
+     3.6,
+     0.1
+    ]
+   }
+  ],
+  "industry:hangar": [
+   {
+    "slot": "hangar_aircraft",
+    "what": "the aircraft in the hangar",
+    "per": "room:hall",
+    "n": 1,
+    "size": [
+     15.0,
+     12.0,
+     5.0
+    ],
+    "hero": true
+   },
+   {
+    "slot": "tool_cart",
+    "what": "a mechanic's rolling tool cart",
+    "per": "room_m2:hall",
+    "n": 1,
+    "size": [
+     0.9,
+     0.5,
+     1.0
+    ]
+   },
+   {
+    "slot": "maintenance_stairs",
+    "what": "a rolling maintenance stair",
+    "per": "room:hall",
+    "n": 2,
+    "size": [
+     1.0,
+     2.5,
+     2.5
+    ]
+   }
+  ],
+  "industry:dam": [
+   {
+    "slot": "generator_head",
+    "what": "a generator's head cover with hand rails",
+    "per": "room:hall",
+    "n": 3,
+    "size": [
+     5.0,
+     5.0,
+     1.5
+    ]
+   },
+   {
+    "slot": "control_panel",
+    "what": "a control panel cabinet",
+    "per": "room:room",
+    "n": 2,
+    "size": [
+     1.2,
+     0.6,
+     2.0
+    ],
+    "fit": "under_ceiling"
+   }
+  ],
+  "industry:plant_exterior": [
+   {
+    "slot": "transformer",
+    "what": "a power transformer",
+    "per": "place",
+    "n": 3,
+    "size": [
+     4.0,
+     3.0,
+     4.0
+    ]
+   },
+   {
+    "slot": "pipe_rack",
+    "what": "a pipe rack section",
+    "per": "place",
+    "n": 6,
+    "size": [
+     6.0,
+     2.0,
+     5.0
+    ]
+   }
+  ],
+  "industry:lab": [
+   {
+    "slot": "lab_stool",
+    "what": "a lab stool",
+    "per": "room_m2:hall",
+    "n": 6,
+    "size": [
+     0.4,
+     0.4,
+     0.65
+    ]
+   },
+   {
+    "slot": "lab_equipment",
+    "what": "lab equipment on a bench (a microscope, glassware, a centrifuge)",
+    "per": "room_m2:hall",
+    "n": 6,
+    "size": [
+     0.5,
+     0.4,
+     0.45
+    ]
+   }
+  ],
+  "industry:*": [
+   {
+    "slot": "workbench",
+    "what": "a steel workbench",
+    "per": "room_m2:hall",
+    "n": 1,
+    "size": [
+     1.8,
+     0.75,
+     0.9
+    ]
+   }
+  ],
+  "military:barricade": [
+   {
+    "slot": "jersey_barrier",
+    "what": "a concrete jersey barrier",
+    "per": "place",
+    "n": 8,
+    "size": [
+     3.0,
+     0.6,
+     0.8
+    ]
+   },
+   {
+    "slot": "sandbag_wall",
+    "what": "a short sandbag wall",
+    "per": "place",
+    "n": 4,
+    "size": [
+     2.0,
+     0.6,
+     1.0
+    ]
+   },
+   {
+    "slot": "barrier_arm",
+    "what": "a striped barrier arm on a post",
+    "per": "room:booth",
+    "n": 1,
+    "size": [
+     4.0,
+     0.3,
+     1.1
+    ]
+   },
+   {
+    "slot": "booth_desk",
+    "what": "a guard booth's desk and chair",
+    "per": "room:booth",
+    "n": 1,
+    "size": [
+     1.0,
+     0.6,
+     0.76
+    ]
+   }
+  ],
+  "military:port": [
+   {
+    "slot": "shipping_container",
+    "what": "a shipping container",
+    "per": "mark:container",
+    "n": 8,
+    "size": [
+     6.1,
+     2.44,
+     2.6
+    ]
+   },
+   {
+    "slot": "bollard",
+    "what": "a quayside mooring bollard",
+    "per": "mark:quay",
+    "n": 8,
+    "size": [
+     0.6,
+     0.6,
+     0.7
+    ]
+   }
+  ],
+  "military:flight_line": [
+   {
+    "slot": "flight_line_aircraft",
+    "what": "the aircraft on the flight line",
+    "per": "place",
+    "n": 1,
+    "size": [
+     15.0,
+     10.0,
+     5.0
+    ],
+    "hero": true
+   },
+   {
+    "slot": "wheel_chocks",
+    "what": "a pair of wheel chocks",
+    "per": "place",
+    "n": 4,
+    "size": [
+     0.5,
+     0.3,
+     0.2
+    ]
+   },
+   {
+    "slot": "fuel_truck",
+    "what": "an aircraft fuel truck",
+    "per": "place",
+    "n": 1,
+    "size": [
+     9.0,
+     2.5,
+     3.2
+    ]
+   }
+  ],
+  "military:*": [
+   {
+    "slot": "bunk_bed",
+    "what": "a steel bunk bed",
+    "per": "room:block \\d room",
+    "n": 4,
+    "size": [
+     0.9,
+     2.0,
+     1.7
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "wall_locker",
+    "what": "a steel wall locker",
+    "per": "room:block \\d room",
+    "n": 4,
+    "size": [
+     0.6,
+     0.5,
+     1.8
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "booth_desk",
+    "what": "a guard booth's desk and chair",
+    "per": "room:booth",
+    "n": 1,
+    "size": [
+     1.0,
+     0.6,
+     0.76
+    ]
+   },
+   {
+    "slot": "shed_vehicle",
+    "what": "a military vehicle in the shed",
+    "per": "room:shed \\d hall",
+    "n": 1,
+    "size": [
+     5.0,
+     2.2,
+     2.2
+    ]
+   },
+   {
+    "slot": "workbench",
+    "what": "a steel workbench",
+    "per": "room:shed \\d room",
+    "n": 1,
+    "size": [
+     1.8,
+     0.75,
+     0.9
+    ]
+   }
+  ],
+  "one_of_a_kind:opera_house": [
+   {
+    "slot": "theatre_seat_row",
+    "what": "a row of upholstered theatre seats",
+    "per": "room_m2:hall",
+    "n": 8,
+    "size": [
+     5.0,
+     0.8,
+     0.95
+    ]
+   },
+   {
+    "slot": "stage_curtain",
+    "what": "a stage curtain hung from a batten",
+    "per": "mark:stage",
+    "n": 1,
+    "size": [
+     10.0,
+     0.3,
+     7.0
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "music_stand",
+    "what": "an orchestra chair and music stand",
+    "per": "mark:stage",
+    "n": 20,
+    "size": [
+     0.5,
+     0.5,
+     1.2
+    ]
+   }
+  ],
+  "one_of_a_kind:mart": [
+   {
+    "slot": "shop_gondola",
+    "what": "a double-sided shop shelving gondola",
+    "per": "room_m2:hall",
+    "n": 4,
+    "size": [
+     2.4,
+     0.9,
+     1.5
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "checkout_lane",
+    "what": "a checkout lane with a belt and register",
+    "per": "room:hall",
+    "n": 4,
+    "size": [
+     2.0,
+     0.9,
+     1.0
+    ]
+   },
+   {
+    "slot": "shopping_cart",
+    "what": "a shopping cart",
+    "per": "room:hall",
+    "n": 6,
+    "size": [
+     0.6,
+     0.9,
+     1.0
+    ]
+   }
+  ],
+  "one_of_a_kind:club_tower": [
+   {
+    "slot": "office_desk",
+    "what": "an office desk with a chair",
+    "per": "room:room",
+    "n": 1,
+    "size": [
+     1.4,
+     0.75,
+     0.76
+    ]
+   },
+   {
+    "slot": "lounge_sofa",
+    "what": "a leather lounge sofa",
+    "per": "room:room 1",
+    "n": 1,
+    "size": [
+     2.0,
+     0.9,
+     0.8
+    ]
+   }
+  ],
+  "one_of_a_kind:roof_view": [
+   {
+    "slot": "terrace_chair",
+    "what": "a terrace lounge chair",
+    "per": "place",
+    "n": 6,
+    "size": [
+     0.7,
+     1.6,
+     0.8
+    ]
+   },
+   {
+    "slot": "terrace_table",
+    "what": "a terrace table",
+    "per": "place",
+    "n": 3,
+    "size": [
+     0.9,
+     0.9,
+     0.74
+    ]
+   },
+   {
+    "slot": "viewing_telescope",
+    "what": "a coin viewing telescope on a post",
+    "per": "place",
+    "n": 1,
+    "size": [
+     0.5,
+     0.5,
+     1.5
+    ]
+   }
+  ],
+  "one_of_a_kind:*": [
+   {
+    "slot": "one_of_a_kind_heart",
+    "what": "what this place is built around",
+    "per": "place",
+    "n": 1,
+    "size": [
+     3.0,
+     3.0,
+     3.0
+    ],
+    "hero": true
+   }
+  ],
+  "open_land:camp": [
+   {
+    "slot": "camp_tent",
+    "what": "a pitched canvas tent",
+    "per": "mark:camp",
+    "n": 3,
+    "size": [
+     2.4,
+     2.0,
+     1.4
+    ]
+   },
+   {
+    "slot": "fire_ring",
+    "what": "a stone fire ring with ashes",
+    "per": "mark:camp",
+    "n": 1,
+    "size": [
+     1.4,
+     1.4,
+     0.3
+    ]
+   },
+   {
+    "slot": "log_seat",
+    "what": "a log seat",
+    "per": "mark:camp",
+    "n": 3,
+    "size": [
+     1.6,
+     0.4,
+     0.4
+    ]
+   }
+  ],
+  "open_land:fairground": [
+   {
+    "slot": "game_booth",
+    "what": "a fairground game booth",
+    "per": "mark:fairground",
+    "n": 6,
+    "size": [
+     3.0,
+     2.0,
+     2.6
+    ]
+   },
+   {
+    "slot": "fair_ride",
+    "what": "the fairground's ride",
+    "per": "mark:fairground",
+    "n": 1,
+    "size": [
+     10.0,
+     10.0,
+     8.0
+    ],
+    "hero": true
+   },
+   {
+    "slot": "food_stand",
+    "what": "a food stand",
+    "per": "mark:fairground",
+    "n": 2,
+    "size": [
+     2.5,
+     2.0,
+     2.6
+    ]
+   }
+  ],
+  "open_land:garden": [
+   {
+    "slot": "raised_bed",
+    "what": "a raised garden bed with plants",
+    "per": "mark:garden",
+    "n": 6,
+    "size": [
+     2.4,
+     1.2,
+     0.5
+    ]
+   },
+   {
+    "slot": "garden_bench",
+    "what": "a garden bench",
+    "per": "mark:garden",
+    "n": 2,
+    "size": [
+     1.5,
+     0.6,
+     0.85
+    ]
+   }
+  ],
+  "open_land:highway": [
+   {
+    "slot": "wrecked_car",
+    "what": "a wrecked, abandoned car",
+    "per": "place",
+    "n": 6,
+    "size": [
+     4.6,
+     1.9,
+     1.4
+    ]
+   },
+   {
+    "slot": "guard_rail",
+    "what": "a section of highway guard rail",
+    "per": "place",
+    "n": 12,
+    "size": [
+     4.0,
+     0.3,
+     0.8
+    ]
+   },
+   {
+    "slot": "highway_sign",
+    "what": "a green highway sign on posts",
+    "per": "place",
+    "n": 1,
+    "size": [
+     4.0,
+     0.3,
+     5.0
+    ],
+    "route": "lettered"
+   }
+  ],
+  "open_land:overlook": [
+   {
+    "slot": "overlook_viewer",
+    "what": "a coin viewing binocular on a post",
+    "per": "mark:overlook",
+    "n": 1,
+    "size": [
+     0.5,
+     0.5,
+     1.5
+    ]
+   },
+   {
+    "slot": "overlook_bench",
+    "what": "a bench facing the view",
+    "per": "mark:overlook",
+    "n": 2,
+    "size": [
+     1.6,
+     0.6,
+     0.85
+    ]
+   }
+  ],
+  "open_land:shore": [
+   {
+    "slot": "pier_bollard",
+    "what": "a mooring post on the pier",
+    "per": "mark:pier",
+    "n": 6,
+    "size": [
+     0.4,
+     0.4,
+     0.9
+    ]
+   },
+   {
+    "slot": "shore_memorial",
+    "what": "the memorial above the pier",
+    "per": "mark:memorial",
+    "n": 1,
+    "size": [
+     2.0,
+     2.0,
+     2.5
+    ],
+    "hero": true
+   },
+   {
+    "slot": "rowboat",
+    "what": "a rowboat pulled up on the shore",
+    "per": "place",
+    "n": 2,
+    "size": [
+     3.5,
+     1.3,
+     0.7
+    ]
+   }
+  ],
+  "open_land:river": [
+   {
+    "slot": "river_crossing",
+    "what": "the crossing's footbridge or stepping stones",
+    "per": "mark:crossing",
+    "n": 1,
+    "size": [
+     6.0,
+     1.5,
+     1.0
+    ]
+   }
+  ],
+  "open_land:*": [
+   {
+    "slot": "field_rock",
+    "what": "a field boulder",
+    "per": "place",
+    "n": 4,
+    "size": [
+     1.5,
+     1.2,
+     1.0
+    ]
+   }
+  ],
+  "underground:facility": [
+   {
+    "slot": "office_desk",
+    "what": "an office desk with a chair",
+    "per": "room:level \\d room",
+    "n": 1,
+    "size": [
+     1.4,
+     0.75,
+     0.76
+    ]
+   },
+   {
+    "slot": "filing_cabinet",
+    "what": "a filing cabinet",
+    "per": "room:level \\d room",
+    "n": 1,
+    "size": [
+     0.5,
+     0.65,
+     1.3
+    ]
+   },
+   {
+    "slot": "blast_door",
+    "what": "a blast door in its frame",
+    "per": "room:vestibule",
+    "n": 1,
+    "size": [
+     2.0,
+     0.6,
+     2.4
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "equipment_rack",
+    "what": "an equipment rack",
+    "per": "room_m2:level \\d hall",
+    "n": 2,
+    "size": [
+     0.6,
+     0.8,
+     2.0
+    ],
+    "fit": "under_ceiling"
+   }
+  ],
+  "underground:silo": [
+   {
+    "slot": "silo_missile",
+    "what": "what stands in the silo tube",
+    "per": "room:silo tube",
+    "n": 1,
+    "size": [
+     3.0,
+     3.0,
+     20.0
+    ],
+    "hero": true
+   },
+   {
+    "slot": "launch_console",
+    "what": "a launch control console",
+    "per": "room:silo ring|beyond the blast door",
+    "n": 2,
+    "size": [
+     1.8,
+     0.9,
+     1.4
+    ]
+   },
+   {
+    "slot": "blast_door",
+    "what": "a blast door in its frame",
+    "per": "room:beyond the blast door",
+    "n": 1,
+    "size": [
+     2.0,
+     0.6,
+     2.4
+    ],
+    "fit": "under_ceiling"
+   }
+  ],
+  "underground:tunnel": [
+   {
+    "slot": "tunnel_light",
+    "what": "a caged tunnel light on the wall",
+    "per": "room_m2:tunnel",
+    "n": 2,
+    "size": [
+     0.3,
+     0.2,
+     0.3
+    ]
+   },
+   {
+    "slot": "rail_cart",
+    "what": "a cart on the tunnel's rails",
+    "per": "room:tunnel",
+    "n": 2,
+    "size": [
+     2.0,
+     1.2,
+     1.4
+    ]
+   }
+  ],
+  "underground:vault": [
+   {
+    "slot": "vault_door",
+    "what": "a round vault door",
+    "per": "mark:vault door",
+    "n": 1,
+    "size": [
+     3.0,
+     0.9,
+     3.0
+    ]
+   },
+   {
+    "slot": "vault_shelving",
+    "what": "vault shelving with boxes",
+    "per": "room_m2:vault",
+    "n": 4,
+    "size": [
+     2.0,
+     0.6,
+     2.2
+    ],
+    "fit": "under_ceiling"
+   }
+  ],
+  "underground:show_cave": [
+   {
+    "slot": "walkway_rail",
+    "what": "a show-cave walkway hand rail section",
+    "per": "mark:walkway",
+    "n": 20,
+    "size": [
+     3.0,
+     0.1,
+     1.0
+    ]
+   },
+   {
+    "slot": "cave_formation",
+    "what": "a cave formation (stalagmite, flowstone)",
+    "per": "room:chamber",
+    "n": 6,
+    "size": [
+     1.0,
+     1.0,
+     2.5
+    ],
+    "route": "rule"
+   },
+   {
+    "slot": "cave_console",
+    "what": "what the console spot holds",
+    "per": "mark:console",
+    "n": 1,
+    "size": [
+     2.0,
+     1.0,
+     1.5
+    ],
+    "hero": true
+   }
+  ],
+  "underground:*": [
+   {
+    "slot": "work_light",
+    "what": "a work light on a stand",
+    "per": "room:room",
+    "n": 1,
+    "size": [
+     0.6,
+     0.6,
+     1.8
+    ]
+   }
+  ],
+  "town_street:*": [
+   {
+    "slot": "street_lamp",
+    "what": "a street lamp",
+    "per": "room_m2:lot \\d+ hall",
+    "n": 1,
+    "size": [
+     0.4,
+     0.4,
+     5.0
+    ]
+   },
+   {
+    "slot": "shop_counter",
+    "what": "a shop counter",
+    "per": "room:lot \\d+ hall",
+    "n": 1,
+    "size": [
+     2.4,
+     0.7,
+     1.0
+    ]
+   },
+   {
+    "slot": "shop_shelving",
+    "what": "shop shelving along a wall",
+    "per": "room:lot \\d+ hall",
+    "n": 2,
+    "size": [
+     2.4,
+     0.5,
+     2.0
+    ],
+    "fit": "under_ceiling"
+   },
+   {
+    "slot": "upstairs_bed",
+    "what": "a bed in an upstairs room",
+    "per": "room:lot \\d+ room 2",
+    "n": 1,
+    "size": [
+     1.4,
+     2.0,
+     0.6
+    ]
+   }
+  ],
+  "room_and_pillar:landing": [
+   {
+    "slot": "hoist_bell",
+    "what": "the hoist bell at the shaft's foot",
+    "per": "mark:cage",
+    "n": 1,
+    "size": [
+     0.6,
+     0.6,
+     0.8
+    ]
+   },
+   {
+    "slot": "market_stall",
+    "what": "a market stall with an awning",
+    "per": "room_m2:hall",
+    "n": 0.3,
+    "size": [
+     2.5,
+     2.0,
+     2.4
+    ]
+   },
+   {
+    "slot": "customs_desk",
+    "what": "a customs desk with a stamp and ledger",
+    "per": "room:customs",
+    "n": 1,
+    "size": [
+     1.6,
+     0.7,
+     1.0
+    ]
+   }
+  ],
+  "room_and_pillar:shops": [
+   {
+    "slot": "market_stall",
+    "what": "a market stall with an awning",
+    "per": "room_m2:hall",
+    "n": 1,
+    "size": [
+     2.5,
+     2.0,
+     2.4
+    ]
+   },
+   {
+    "slot": "workbench",
+    "what": "a steel workbench",
+    "per": "room:machine shop",
+    "n": 2,
+    "size": [
+     1.8,
+     0.75,
+     0.9
+    ]
+   }
+  ],
+  "room_and_pillar:rows": [
+   {
+    "slot": "laundry_line",
+    "what": "a laundry line with washing across the hall",
+    "per": "mark:houses",
+    "n": 16,
+    "size": [
+     6.0,
+     0.3,
+     0.6
+    ]
+   },
+   {
+    "slot": "door_chair",
+    "what": "a chair by a house's door",
+    "per": "room:house room",
+    "n": 1,
+    "size": [
+     0.5,
+     0.5,
+     0.9
+    ]
+   },
+   {
+    "slot": "small_stove",
+    "what": "a small iron stove",
+    "per": "room:house room",
+    "n": 1,
+    "size": [
+     0.6,
+     0.6,
+     0.8
+    ]
+   }
+  ],
+  "room_and_pillar:gardens": [
+   {
+    "slot": "grow_lamp",
+    "what": "a grow-lamp fixture over a bed",
+    "per": "mark:grow",
+    "n": 12,
+    "size": [
+     2.0,
+     0.4,
+     0.2
+    ]
+   },
+   {
+    "slot": "planting",
+    "what": "plants in a raised bed",
+    "per": "mark:raised beds",
+    "n": 12,
+    "size": [
+     2.4,
+     1.2,
+     0.6
+    ]
+   }
+  ],
+  "room_and_pillar:mirror": [
+   {
+    "slot": "causeway_rail",
+    "what": "a rope rail on posts along the causeway",
+    "per": "mark:causeway",
+    "n": 20,
+    "size": [
+     3.0,
+     0.1,
+     1.0
+    ]
+   }
+  ],
+  "room_and_pillar:names": [
+   {
+    "slot": "names_lamp",
+    "what": "a lamp that is never turned down",
+    "per": "mark:lamps",
+    "n": 12,
+    "size": [
+     0.4,
+     0.4,
+     1.8
+    ]
+   }
+  ],
+  "room_and_pillar:old_workings": [
+   {
+    "slot": "mine_cart",
+    "what": "an old mine cart",
+    "per": "room_m2:hall",
+    "n": 1,
+    "size": [
+     1.6,
+     0.9,
+     1.1
+    ]
+   },
+   {
+    "slot": "old_machine",
+    "what": "an old mining machine left in place",
+    "per": "room_m2:hall",
+    "n": 0.3,
+    "size": [
+     5.0,
+     2.0,
+     2.0
+    ]
+   }
+  ],
+  "room_and_pillar:*": [
+   {
+    "slot": "salt_lamp_post",
+    "what": "a lamp on a post",
+    "per": "room_m2:hall",
+    "n": 1,
+    "size": [
+     0.4,
+     0.4,
+     2.4
+    ]
+   }
+  ]
+ },
+ "dressing_size_span": 3.0
+}

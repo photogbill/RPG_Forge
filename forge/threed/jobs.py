@@ -112,6 +112,8 @@ def model_3d(job: dict, ctx, out: Path) -> dict:
                 "picture": {"unet": job.get("unet") or bodies.DEFAULT_UNET, "size": int(job.get("size") or 1024),
                             "seed": obj["seed"], "always": always, "negative": negative},
                 "objects": [obj]}
+        if job.get("texture_conditioning"):              # BUILD 142: below 1024, whose conditioning the texture stage reads
+            spec["texture_conditioning"] = str(job["texture_conditioning"])
         comfy_out = root / "out" / "_comfy"
         rows = bodies.run(cfg, spec, out, url=_url(ctx, cfg), local_out=comfy_out if comfy_out.is_dir() else None,
                           lock_holder=f"model_3d {out.name}")

@@ -294,23 +294,77 @@ def candidates(P: np.ndarray, F: np.ndarray, s: dict | None = None) -> list[dict
     return out
 
 
+OUTLINE_STEP = 0.03     # outline matches this close to the best are a tie, and the support rules decide between them
+OUTLINE_SURE = 0.45     # below this the picture's outline is too unlike every turn to decide anything
+
+
+def picture_outline(picture, size: int = 128) -> np.ndarray | None:
+    """The thing's outline in the picture it was made from, small (None when there is none to read)."""
+    if picture is None:
+        return None
+    try:
+        from PIL import Image
+        img = picture if hasattr(picture, "convert") else Image.open(picture)
+        pm = checks.picture_mask(img, 320)
+    except Exception:  # noqa: BLE001
+        return None
+    if pm.sum() < 50:
+        return None
+    from PIL import Image
+    return np.asarray(Image.fromarray(pm.astype(np.uint8) * 255).resize((size, size), Image.BILINEAR)) > 60
+
+
+def outline_match(P: np.ndarray, R: np.ndarray, target: np.ndarray, sample: int = 6000) -> tuple[float, float, float]:
+    """How well the thing, turned by R, matches the picture's outline from the picture's own view — the view searched
+    round the thing and up to 45° above it, never from below (a picture is taken of a thing standing up)."""
+    Q = P @ R.T
+    if len(Q) > sample:
+        Q = Q[np.random.default_rng(0).choice(len(Q), sample, replace=False)]
+    return checks._align(Q, target)
+
+
 def choose_up(P: np.ndarray, F: np.ndarray, picture=None, s: dict | None = None) -> dict:
-    """The proposal by rule, with every candidate's numbers and why the winner won."""
+    """The proposal by rule, with every candidate's numbers and why the winner won.
+
+    The picture it was made from comes first when it can decide: each turn is matched against the picture's outline
+    from the picture's own view (round it, and from level to 45° above), and the closest match wins unless two are
+    within OUTLINE_STEP of each other — then the support rules decide (centre of mass over its support, the widest
+    support, level by its own walls). Without a picture, or when no turn matches its outline at all well, the support
+    rules alone decide (a round or winged thing is where they go wrong: a wheel, a wing, an awning)."""
     from . import meshio
     cands = candidates(P, F, s)
     asp = picture_aspect(picture)
+    target = picture_outline(picture)
+    surf = P
+    try:
+        from .hold import _area_points
+        surf = _area_points(P, F) if len(F) else P
+    except Exception:  # noqa: BLE001
+        pass
     for c in cands:
-        c.update(score_turn(P, F, meshio.quat_matrix(c["rotation"])))
+        R = meshio.quat_matrix(c["rotation"])
+        c.update(score_turn(P, F, R))
         c["picture_miss"] = round(abs(np.log(max(c["aspect"], 1e-6) / asp)), 3) if asp else None
+        if target is not None:
+            iou, az, el = outline_match(surf, R, target)
+            c.update(outline=round(float(iou), 3), view_az=az, view_el=el)
     best_sup = max(c["support"] for c in cands) or 1e-9
+    best_outline = max((c.get("outline") or 0.0) for c in cands)
+    use_outline = target is not None and best_outline >= OUTLINE_SURE
     def key(c):
-        return (not c["stable"], c["support"] < 0.85 * best_sup, round(c["own_deg"] / 5.0),
+        o = (c.get("outline") or 0.0) < best_outline - OUTLINE_STEP if use_outline else False   # out of the tie
+        return (o, not c["stable"], c["support"] < 0.85 * best_sup, round(c["own_deg"] / 5.0),
                 c["picture_miss"] if c["picture_miss"] is not None else 0.0, -c["support"])
     ranked = sorted(cands, key=key)
     win = ranked[0]
     why = [("its centre of mass stands over its support" if win["stable"] else "nothing stands it steadily; the least bad"),
            f"its support is {win['support'] * 100:.0f}% of its footprint (the widest is {best_sup * 100:.0f}%)",
            f"its own walls say {win['own_deg']}° off level"]
+    if use_outline:
+        why.insert(0, f"turned this way it matches its picture's outline among the best ({win['outline'] * 100:.0f}% overlap, seen from "
+                      f"{win['view_el']:.0f}° above; the next best {sorted((c.get('outline') or 0) for c in cands)[-2] * 100:.0f}%)")
+    elif target is not None:
+        why.append(f"its picture's outline is too unlike every turn to decide (best {best_outline * 100:.0f}%)")
     if asp and win["picture_miss"] is not None:
         why.append(f"its height to width {win['aspect']:.2f} against the picture's {asp:.2f}")
     plain = lambda c: {k: v for k, v in c.items() if not k.startswith("_")}  # noqa: E731

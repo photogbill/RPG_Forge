@@ -1,0 +1,14 @@
+{
+ "type": "model_portrait",
+ "name": "portrait_bill_older",
+ "model": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\bill_older\\moves\\bill_older_moves.glb",
+ "world_id": "bill_older",
+ "game": "turing_accords",
+ "slot_name": "bill_older",
+ "size": 768,
+ "_dest": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\bill_older.png",
+ "_item": "bill_older",
+ "batch": "pictures/portraits",
+ "id": "20261205-221444-portrait_bill_older-48bc",
+ "submitted_at": "2026-12-05T22:14:44"
+}

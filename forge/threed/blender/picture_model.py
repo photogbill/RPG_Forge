@@ -319,6 +319,26 @@ def main() -> int:
 
     sc.render.engine = "CYCLES"
     sc.cycles.device = "CPU"
+    info["device"] = "cpu"
+    if str(spec.get("device") or "cpu").lower() == "gpu":      # asked for the card: OptiX, then CUDA; else stay on CPU
+        try:
+            prefs = bpy.context.preferences.addons["cycles"].preferences
+            for kind in ("OPTIX", "CUDA", "HIP", "ONEAPI"):
+                try:
+                    prefs.compute_device_type = kind
+                    prefs.get_devices()
+                    cards = [d for d in prefs.devices if d.type == kind]
+                except Exception:  # noqa: BLE001
+                    cards = []
+                if cards:
+                    for d in prefs.devices:
+                        d.use = d.type == kind
+                    sc.cycles.device = "GPU"
+                    info["device"] = "gpu:" + kind.lower()
+                    break
+        except Exception as e:  # noqa: BLE001
+            print("picture_model: no card for Cycles, staying on the processor:", e)
+    print("picture_model: rendering on", info["device"])
     sc.cycles.samples = int(spec.get("samples", 40))
     for attr, val in (("use_denoising", True), ("use_adaptive_sampling", True)):
         try:

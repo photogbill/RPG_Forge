@@ -224,7 +224,7 @@ def upload(url: str, picture: Path, name: str) -> str:
 def make_model(url: str, info: dict, tpl: dict, picture: Path, final: Path, model: str, ladder: list[int], faces: int,
                texture: int, prefix_base: str, seed3d: int | None, timeout_sec: int, local_out: Path | None,
                lock=None, prompts_dir: Path | None = None, upload_name: str | None = None, back: Path | None = None,
-               hybrid: bool = False) -> dict:
+               hybrid: bool = False, texture_conditioning: str = "shape") -> dict:
     """One picture through one image-to-3D model. Returns a report row; never raises for a failed model. `back`, a picture
     of the back, is used by Pixal3D (BUILD 40); TRELLIS.2 takes one picture only."""
     row: dict = {"model": model, "ok": False}
@@ -246,7 +246,9 @@ def make_model(url: str, info: dict, tpl: dict, picture: Path, final: Path, mode
         prefix = f"{prefix_base}__{model}_r{res}"
         t0 = time.time()
         try:
-            prompt = template.build_prompt(tpl, info, image_name, model, res, faces, texture, prefix, seed3d)
+            prompt = template.build_prompt(tpl, info, image_name, model, res, faces, texture, prefix, seed3d,
+                                           texture_conditioning=texture_conditioning)
+            row["texture_conditioning"] = texture_conditioning if res < 1024 else "upsample (1024)"
             if back_name:
                 prompt = template.add_back_view(prompt, back_name)
             if hybrid:                                  # BUILD 99: the hybrid lane's decoders (card alone, then processor)
@@ -291,7 +293,7 @@ def write_prov(final: Path, obj: dict, model: str, row: dict, picture_made: dict
         "kind": "model_3d", "id": obj.get("id"), "file": final.name, "made": time.strftime("%Y-%m-%d %H:%M:%S"),
         "picture": picture_made or {"from_file": obj.get("image")},
         "model": model, "resolution": row.get("resolution"), "faces": row.get("faces"), "texture": row.get("texture"),
-        "seed3d": obj.get("seed3d"), "seconds": row.get("seconds"),
+        "seed3d": obj.get("seed3d"), "seconds": row.get("seconds"), "texture_conditioning": row.get("texture_conditioning"),
         "tools": {"comfyui": stats.get("comfyui_version", "?"), "template": template.TEMPLATE.name, "forge_threed": "1"},
         "licences": licences.lines(["flux2_klein_4b" if picture_made else None, model, "comfy_template"]),
         "commercial_ok": licences.all_ok(["flux2_klein_4b" if picture_made else None, model, "comfy_template"]),
@@ -411,7 +413,8 @@ def run(cfg: dict | None, spec: dict, out: Path, url: str | None = None, models:
                 r = make_model(url, info, tpl, picture, final, model, [int(x) for x in o.get("resolutions", ladder)],
                                int(o.get("faces", faces)), int(o.get("texture", texture)), f"3d/{batch}/{o['id']}",
                                o.get("seed3d"), timeout_sec, local_out, lock, out / "prompts", f"threed_{batch}_{o['id']}.png",
-                               back=_back_of(cfg, o, out), hybrid=bool(spec.get("hybrid")))
+                               back=_back_of(cfg, o, out), hybrid=bool(spec.get("hybrid")),
+                               texture_conditioning=str(o.get("texture_conditioning") or spec.get("texture_conditioning") or "shape"))
                 r.update(faces=int(o.get("faces", faces)), texture=int(o.get("texture", texture)))
                 row.update({k: v for k, v in r.items() if k != "model"})
                 if row["ok"]:

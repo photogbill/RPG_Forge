@@ -1,0 +1,15 @@
+{
+ "type": "portrait_paint",
+ "name": "painted_minerva",
+ "game": "turing_accords",
+ "slot_name": "minerva",
+ "portrait": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\minerva.png",
+ "picture": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\minerva_young\\pictures\\minerva_young.png",
+ "world_id": "minerva_young",
+ "who": "a girl of thirteen",
+ "_name": "minerva",
+ "_mtime": 1796528582,
+ "batch": "pictures/portraits_painted",
+ "id": "20261205-224304-painted_minerva-d9d4",
+ "submitted_at": "2026-12-05T22:43:04"
+}

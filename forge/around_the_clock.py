@@ -23,6 +23,12 @@ Every 30 seconds, until its window is closed, Ctrl+C, or someone chooses Stop in
 4. **Every hour, the backlog in hours** (the note's rule 6). Under a day of work it says so first; an empty list, it
    says the card is idle.
 5. **Windows: the computer is kept from going to sleep while it runs** (the screen may still turn off).
+6. **A pictures worker stays running too** (BUILD 142 Part 4: the art queue once sat eleven hours with nobody working it).
+   The same worker run_worker_pictures.bat starts (`worker --gpu --skip ff_`: no Filter Forge jobs), started in this
+   same window when none is running and started again if it stops (after 1, 2, 4 … minutes while it keeps stopping, at
+   most 15); it shares the card with the world queue by the card lock, as it always has. A worker already running (a
+   .bat) is watched, not doubled; when whether one runs can't be told, none is started. Jobs left marked running by a
+   worker that is gone are put back in line once (forge/art_worker.py).
 
 One launcher per game: a second one says so and stops. Its heartbeat is out/3d/world/<game>/_around_the_clock.json;
 everything it does goes into the forge's daily log (logs/forge_<date>.log). It writes nothing outside the forge.
@@ -60,6 +66,8 @@ REDO_AFTER = 20 * 3600       # at start, a redo when the last was longer ago tha
 REDO_MIN_GAP = 6 * 3600      # the scheduled redo is skipped when one ran this recently
 BACKLOG_EVERY = 3600
 HEART_STALE = 120
+PICTURES_EVERY = 60          # BUILD 142: how often the pictures worker is looked at (the process list costs a second)
+PICTURES_BACKOFF_FIRST = 60
 
 
 def words_for(seconds: float) -> str:
@@ -152,6 +160,39 @@ class Machine:
     def estimate(self) -> dict:
         return self.world.estimate(self.cfg, self.gid)
 
+    # the pictures worker (BUILD 142 Part 4)
+    def workers(self):
+        from . import art_worker
+        return art_worker.alive(self.cfg)
+
+    def start_pictures_worker(self):
+        """The worker run_worker_pictures.bat starts, as a child of this window (its lines go to the forge's log)."""
+        return subprocess.Popen([sys.executable, "-m", "forge", "worker", "--gpu", "--skip", "ff_"], cwd=str(self.root))
+
+    def put_back_orphans(self) -> dict:
+        from . import art_worker
+        from . import config as cfgmod
+        return art_worker.put_back(cfgmod.path_of(self.cfg, "jobs"))
+
+    def lists_newer_than_plan(self) -> bool:
+        """BUILD 142 Part 2: a world list taken in (a list file newer than the route plan) means the plan is stale."""
+        from .threed import find_first
+        ld = self.world.list_dir(self.cfg, self.gid)
+        p = ld / find_first.PLAN_FILE
+        t = p.stat().st_mtime if p.exists() else 0.0
+        return any(f.stat().st_mtime > t for f in ld.glob("*.json") if not f.name.startswith("_"))
+
+    def start_plan(self):
+        return subprocess.Popen([sys.executable, "-m", "forge.threed.find_first", "plan", "--game", self.gid,
+                                 "--who", "art around the clock"], cwd=str(self.root))
+
+    def pending_jobs(self) -> int:
+        from . import config as cfgmod
+        try:
+            return sum(1 for _ in (cfgmod.path_of(self.cfg, "jobs") / "pending").glob("*.json"))
+        except OSError:
+            return 0
+
     # the daily redo
     def redo(self, releases: bool, approver: str) -> dict:
         from .threed import redo
@@ -213,6 +254,14 @@ class Clock:
         self.last_backlog = 0.0
         self.backlog: dict = {}
         self._said: dict[str, str] = {}
+        # the pictures worker (BUILD 142)
+        self.pw = None
+        self.pw_starts = 0
+        self.pw_exits: list[float] = []
+        self.pw_next = 0.0
+        self.pw_last_look = 0.0
+        self.plan_proc = None
+        self.plan_last_look = 0.0
 
     # -------------------------------------------------------------------------------------------- saying things
     def say(self, msg: str) -> None:
@@ -243,7 +292,9 @@ class Clock:
                        "starts_that_did_not_come_up": self.comfy_failed},
              "redo": {"last": self.last_redo, "summary": self.redo_summary, "on": self.redo_on, "releases": self.releases,
                       "approver": self.approver, "hour": self.redo_hour},
-             "backlog": self.backlog}
+             "backlog": self.backlog,
+             "pictures_worker": {"running_here": self.pw is not None and self.pw.poll() is None, "starts": self.pw_starts,
+                                 "stopped_by_itself": len(self.pw_exits)}}
         p = self.m.heart_path()
         try:
             p.parent.mkdir(parents=True, exist_ok=True)
@@ -290,6 +341,12 @@ class Clock:
             return "ctrl+c"
         finally:
             self.m.keep_awake(False)
+            if self.pw is not None and self.pw.poll() is None:
+                # its job, if one is in hand, is put back in line by the next launcher or worker (art_worker.put_back)
+                try:
+                    self.pw.terminate()
+                except Exception:  # noqa: BLE001
+                    pass
             self.heartbeat("stopped")
 
     def tick(self) -> str | None:
@@ -298,10 +355,74 @@ class Clock:
         r = self._queue(now)
         if r:
             return r
+        self._pictures(now)
+        self._shelf_plan(now)
         self._redo(now)
         self._backlog(now)
         self.heartbeat()
         return None
+
+    # -------------------------------------------------------------------------------------------- 7. the shelf plan
+    def _shelf_plan(self, now: float) -> None:
+        """BUILD 142 Part 2: the route plan written again (its own process) when a list is newer than it."""
+        if not hasattr(self.m, "lists_newer_than_plan") or now - self.plan_last_look < 600:
+            return
+        self.plan_last_look = now
+        if self.plan_proc is not None and self.plan_proc.poll() is None:
+            return
+        self.plan_proc = None
+        try:
+            if self.m.lists_newer_than_plan():
+                self.plan_proc = self.m.start_plan()
+                self.say("A world list is newer than the shelf plan: writing the plan again (find_first plan, its own process).")
+        except Exception as ex:  # noqa: BLE001
+            log.warning("clock: shelf plan not looked at (%s)", ex)
+
+    # -------------------------------------------------------------------------------------------- 6. the pictures worker
+    def _pictures(self, now: float) -> None:
+        """BUILD 142 Part 4: keep a pictures worker running beside the world queue (a machine without a worker side —
+        a stand-in — has none to keep)."""
+        if not hasattr(self.m, "workers") or self._paused():
+            return
+        if self.pw is not None:
+            code = self.pw.poll()
+            if code is None:
+                return                                       # ours, working
+            self.pw = None
+            self.pw_exits = [t for t in self.pw_exits if now - t < CRASH_WINDOW] + [now]
+            wait = min(BACKOFF_MAX, PICTURES_BACKOFF_FIRST * 2 ** (len(self.pw_exits) - 1))
+            self.pw_next = now + wait
+            self.say(f"The pictures worker stopped by itself (exit {code}); starting it again in {words_for(wait)}.")
+            return
+        if now < self.pw_next or now - self.pw_last_look < PICTURES_EVERY:
+            return
+        self.pw_last_look = now
+        from . import art_worker
+        a, procs = self.m.workers()
+        pw = art_worker.pictures_workers(procs)
+        if a is None:
+            self.once("pictures", "Whether an art worker is running can't be told from here — none started (two on one "
+                                  "card fight). run_worker_pictures.bat starts one by hand.")
+            return
+        if pw:
+            self.once("pictures", f"An art worker is already running (pid {', '.join(str(p['pid']) for p in pw)}) — watched, "
+                                  "not doubled.")
+            return
+        try:
+            r = self.m.put_back_orphans()
+            if r.get("put_back") or r.get("failed"):
+                self.say(r["message"])
+        except Exception as ex:  # noqa: BLE001 — a job left behind never stops the worker starting
+            log.warning("clock: jobs left behind not looked at (%s)", ex)
+        try:
+            self.pw = self.m.start_pictures_worker()
+        except Exception as ex:  # noqa: BLE001
+            self.once("pictures", f"The pictures worker could not be started ({ex}).")
+            return
+        self.pw_starts += 1
+        n = self.m.pending_jobs()
+        self.say(f"Started the pictures worker (no Filter Forge jobs) in this window: {n} job{'s' if n != 1 else ''} waiting. "
+                 "It shares the card with the world queue by the card lock.")
 
     # -------------------------------------------------------------------------------------------- 1. ComfyUI
     def _comfy(self, now: float) -> None:

@@ -1,0 +1,15 @@
+{
+ "type": "portrait_paint",
+ "name": "painted_bill_older",
+ "game": "turing_accords",
+ "slot_name": "bill_older",
+ "portrait": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\bill_older.png",
+ "picture": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\bill_older\\pictures\\bill_older.png",
+ "world_id": "bill_older",
+ "who": "a man of forty-five",
+ "_name": "bill_older",
+ "_mtime": 1796528582,
+ "batch": "pictures/portraits_painted",
+ "id": "20261205-224304-painted_bill_older-9b20",
+ "submitted_at": "2026-12-05T22:43:04"
+}

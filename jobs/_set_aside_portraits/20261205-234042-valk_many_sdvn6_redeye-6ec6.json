@@ -1,0 +1,33 @@
+{
+ "game": "turing_accords",
+ "priority": 60,
+ "name": "valk_many_sdvn6_redeye",
+ "steps": [
+  {
+   "checkpoint": "SDVN6-RealXL-Detailface.safetensors",
+   "count": 4,
+   "graph": "sdxl",
+   "prompt": "Fantastic Realism, Hyperrealistic, 8k, high definition highly detailed, head and shoulders portrait of a young man of twenty-five, impeccably handsome, clean-shaven with perfectly smooth skin, short immaculately groomed dark red hair, heterochromia, one eye grey-blue and the other eye a glowing red mechanical iris, a thin line of polished steel inlaid along one cheekbone, looking straight at the viewer, an almost amused half-smile, charming and sophisticated, a synthetic man, a high steel collar, dark gunmetal armour shoulder plates, a deep red cape, dramatic stage light with a deep opera-red rim light, plain black background",
+   "seed": 7901,
+   "size": [
+    896,
+    1152
+   ],
+   "steps": 40,
+   "type": "render"
+  },
+  {
+   "inputs": [
+    "$prev.outputs"
+   ],
+   "name": "valkyrie_MANY__SDVN6_RealXL__one_red_eye",
+   "to": "out/SWEEPS_PICK_HERE",
+   "type": "gather"
+  }
+ ],
+ "type": "pipeline",
+ "batch": "portraits/valkyrie_many_1205",
+ "submitted_by": "Claude Fable",
+ "id": "20261205-234042-valk_many_sdvn6_redeye-6ec6",
+ "submitted_at": "2026-12-05T23:40:42"
+}

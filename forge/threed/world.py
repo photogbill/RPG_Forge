@@ -53,13 +53,13 @@ KINDS = ("body", "prop", "building", "panel", "tree", "cloth")   # cloth: BUILD 
 # settings, to be measured the same way. A game overrides any of them in games/<id>/wanted_3d/_tiers.json, the forge in
 # forge.json -> threed.tiers.
 TIERS = {
-    "principal": {"faces": 60000, "texture": 2048, "for": "the party and the main cast", "measured": True},
-    "named": {"faces": 40000, "texture": 2048, "for": "named people with lines", "measured": False},
-    "crowd": {"faces": 20000, "texture": 1024, "for": "unnamed townsfolk, soldiers, crowds", "measured": True},
-    "large_prop": {"faces": 40000, "texture": 2048, "for": "vehicles (TRELLIS.2: BUILD 40), buildings (Pixal3D), machines, "
+    "principal": {"resolution": 1024, "faces": 60000, "texture": 2048, "for": "the party and the main cast", "measured": True},
+    "named": {"resolution": 1024, "faces": 40000, "texture": 2048, "for": "named people with lines", "measured": False},
+    "crowd": {"resolution": 1024, "faces": 20000, "texture": 1024, "for": "unnamed townsfolk, soldiers, crowds", "measured": True},
+    "large_prop": {"resolution": 1024, "faces": 40000, "texture": 2048, "for": "vehicles (TRELLIS.2: BUILD 40), buildings (Pixal3D), machines, "
                                                           "anything a person walks around", "measured": False},
-    "small_prop": {"faces": 15000, "texture": 1024, "for": "furniture, crates, signs, lockers", "measured": False},
-    "hand_prop": {"faces": 6000, "texture": 512, "for": "weapons, tools, anything held in a hand", "measured": False},
+    "small_prop": {"resolution": 1024, "faces": 15000, "texture": 1024, "for": "furniture, crates, signs, lockers", "measured": False},
+    "hand_prop": {"resolution": 1024, "faces": 6000, "texture": 512, "for": "weapons, tools, anything held in a hand", "measured": False},
 }
 TIER_DEFAULT = {"body": "named", "prop": "small_prop", "building": "large_prop", "panel": "large_prop", "tree": "large_prop",
                 "cloth": "small_prop"}
@@ -81,7 +81,8 @@ MAKING_FIELDS = ("kind", "tier", "words", "image", "real_size_m", "seed", "model
                  "rig_kind", "skip_motions", "head_words", "shared_body", "wreck_of", "damage", "glow", "adopt", "no_straighten")
 # BUILD 40's fields count only when an entry has them, so a thing made before them keeps its hash (and isn't made again)
 MAKING_FIELDS_SET = ("seated", "carried_object", "expects", "age", "flame", "back_image", "back_words", "face_ref",
-                     "from_shelf")                       # BUILD 103: a shelf pick is made another way
+                     "from_shelf",                       # BUILD 103: a shelf pick is made another way
+                     "resolution")                       # BUILD 142: an entry's own size (a tier's change remakes nothing)
 
 
 class WorldError(ValueError):
@@ -205,6 +206,14 @@ def normalise(raw: dict, defaults: dict | None = None, file: str = "") -> dict:
     return out
 
 
+def _off_words(cfg: dict | None, gid: str) -> dict:
+    """BUILD 137 Part 5: things off the words route (games/<id>/threed/refused_shapes.json), {id: record}; {} if none."""
+    p = games_dir(cfg) / gid / "threed" / "refused_shapes.json"
+    d = _read(p, {}) if p.exists() else {}
+    items = d.get("items") if isinstance(d, dict) else None
+    return {slug(k): v for k, v in (items or {}).items() if isinstance(v, dict) and v.get("off_words")}
+
+
 def load(cfg: dict | None, gid: str) -> tuple[list[dict], list[str]]:
     """Every entry in the game's list (read fresh), and the problems found (an entry with a problem is left out)."""
     d = list_dir(cfg, gid)
@@ -212,6 +221,7 @@ def load(cfg: dict | None, gid: str) -> tuple[list[dict], list[str]]:
     if not d.is_dir():
         return entries, problems
     picks = shelf_picks(cfg, gid)
+    off = _off_words(cfg, gid)                             # BUILD 137: refused twice for one wrong shape
     for n, p in enumerate(sorted(x for x in d.glob("*.json") if not x.name.startswith("_"))):
         data = _read(p, None)
         if data is None:
@@ -230,6 +240,8 @@ def load(cfg: dict | None, gid: str) -> tuple[list[dict], list[str]]:
                 continue
             if picks and isinstance(raw.get("id"), str) and slug(raw["id"]) in picks:
                 raw = {**raw, **picks[slug(raw["id"])]}          # BUILD 103: taken from the shelf, not made
+            if off and isinstance(raw.get("id"), str) and slug(raw["id"]) in off and not raw.get("from_shelf"):
+                raw = {**raw, "off_words": off[slug(raw["id"])]}  # BUILD 137: words won't fix the shape: held, not the card
             try:
                 e = normalise(raw, defaults, p.name)
             except WorldError as ex:
@@ -346,6 +358,15 @@ def is_hanging(e: dict) -> bool:
     return any(w in low for w in HANG_WORDS)
 
 
+def size_of(e: dict) -> dict | None:
+    """The real size a thing is placed at. BUILD 131: a hand prop given only a "width" means its long side — a bat's
+    0.86 m is its length, whichever way the model lies (taken as the short side, a bat came out 6.5 m long)."""
+    s = e.get("real_size_m") or None
+    if e.get("tier") == "hand_prop" and isinstance(s, dict) and set(k for k, v in s.items() if v) == {"width"}:
+        return {"length": s["width"]}
+    return s
+
+
 def making_hash(e: dict) -> str:
     d = {k: e.get(k) for k in MAKING_FIELDS}
     d.update({k: e[k] for k in MAKING_FIELDS_SET if e.get(k) not in (None, "", {}, [], False)})
@@ -447,13 +468,18 @@ def ready(e: dict, by_id: dict) -> bool:
     return not d or (d in by_id and by_id[d]["state"] == "made")
 
 
-def next_item(items: list[dict]) -> dict | None:
+def next_item(items: list[dict], later: set | None = None) -> dict | None:
     """The item in hand when the launcher stopped first; then the first wanted thing in order of first appearance
-    (a thing made from another waits until that one is made)."""
+    (a thing made from another waits until that one is made). BUILD 142: `later` — things with a shelf candidate nobody
+    has looked at — go to the back of the order; never held: when nothing else is left they are made."""
     by_id = {e["id"]: e for e in items}
     for e in items:
         if e["state"] == "making" and not e["hold"]:
             return e
+    if later:
+        first = next_item([e for e in items if e["id"] not in later])
+        if first is not None:
+            return first
     for e in items:
         if e["hold"] or not ready(e, by_id):
             continue
@@ -467,6 +493,24 @@ def next_item(items: list[dict]) -> dict | None:
     return None
 
 
+_LATER: dict = {"t": 0.0, "key": None, "ids": set()}
+
+
+def shelf_later(cfg: dict | None, gid: str) -> set:
+    """BUILD 142 Part 2: things with a shelf candidate nobody has looked at (made last). Read from the route plan and the
+    picks, kept while neither file changes; an empty set when they can't be read (everything is made as before)."""
+    try:
+        from . import find_first, shelf_match, shelf_look
+        a, b = list_dir(cfg, gid) / find_first.PLAN_FILE, shelf_match.picks_path(cfg, gid)
+        key = tuple(p.stat().st_mtime if p.exists() else 0 for p in (a, b))
+        if key != _LATER["key"]:
+            _LATER.update(key=key, ids=shelf_look.later_ids(cfg, gid))
+        return _LATER["ids"]
+    except Exception as ex:  # noqa: BLE001
+        log.warning("shelf candidates not read (%s) — the order is as before", ex)
+        return set()
+
+
 # ------------------------------------------------------------------------------------------------ tiers and words
 def tiers(cfg: dict | None, gid: str | None = None) -> dict:
     t = {k: dict(v) for k, v in TIERS.items()}
@@ -474,8 +518,49 @@ def tiers(cfg: dict | None, gid: str | None = None) -> dict:
                  _read(list_dir(cfg, gid) / "_tiers.json", {}) if gid else {}):
         for k, v in (over or {}).items():
             if k in t and isinstance(v, dict):
-                t[k].update({kk: vv for kk, vv in v.items() if kk in ("faces", "texture", "for", "measured")})
+                t[k].update({kk: vv for kk, vv in v.items() if kk in ("resolution", "faces", "texture", "for", "measured")})
     return t
+
+
+# BUILD 142 Part 3: the size a thing is made at (the image-to-3D step's shape resolution) is a number in the tier table,
+# beside faces and texture; an entry's own "resolution" wins. Two floors no tier or entry goes under: a person, and a thing
+# whose words name lettering or small markings (the router's lettered and flat words, and MARKINGS below).
+RESOLUTION_FLOOR = 1024
+MARKINGS = (r"label|labels|labelled|labeled|dial|dials|gauge|gauges|readout|read-out|display|keypad|book ?spines?|spines|"
+            r"licen[cs]e plate|number plate|registration plate|name tag|price tag|stencil+ed|lettering|lettered|printed "
+            r"(words|text|lettering)|writing on|numbers? on")
+
+
+def lettering_rule(e: dict) -> str | None:
+    """Which word rule says the thing carries lettering or small markings, or None."""
+    from . import route
+    low = route.body_of(str(e.get("words") or "")).lower()
+    for name, pat in (("the router's lettered words", route.LETTERED), ("the router's flat-picture words", route.FLAT),
+                      ("the markings words", MARKINGS)):
+        m = re.search(rf"\b({pat})\b", low)
+        if m:
+            return f"{name} (“{m.group(0)}”)"
+    return None
+
+
+def resolution_for(cfg: dict | None, gid: str, e: dict) -> tuple[int, str]:
+    """(the shape resolution to make it at, the line that says why)."""
+    t = tiers(cfg, gid)[e["tier"]]
+    own = e.get("resolution")
+    asked = int(own or t.get("resolution") or RESOLUTION_FLOOR)
+    src = "the entry's own" if own else f"the {e['tier']} tier's"
+    if asked >= RESOLUTION_FLOOR:
+        return asked, f"Made at {asked} ({src} size)."
+    if e.get("kind") == "body" or e.get("tier") in BODY_TIERS:
+        line = f"Made at {RESOLUTION_FLOOR}: a person is never made below {RESOLUTION_FLOOR} ({src} size asked {asked})."
+        log.info("  %s: %s", e.get("id"), line)
+        return RESOLUTION_FLOOR, line
+    rule = lettering_rule(e)
+    if rule:
+        line = f"Made at {RESOLUTION_FLOOR}: {rule} — lettering and markings are never made below {RESOLUTION_FLOOR} ({src} size asked {asked})."
+        log.info("  %s: %s", e.get("id"), line)
+        return RESOLUTION_FLOOR, line
+    return asked, f"Made at {asked} ({src} size)."
 
 
 def tier_numbers(cfg: dict | None, gid: str, e: dict) -> tuple[int, int]:
@@ -750,7 +835,7 @@ def make(cfg: dict | None, gid: str, e: dict, art_url: str | None = None, env=No
     st = {"state": "making", "started": st.get("started") if resumed else _now(), "tries": tries, "hash": making_hash(e),
           "folder": _rel(cfg, out), "kind": e["kind"], "tier": e["tier"], "history": list(st.get("history") or [])[-20:],
           **{k: st[k] for k in ("gate_override", "reuse_body", "colour_released", "as_made", "colour_gain", "colour_mode",
-                                "gate_carry", "hybrid", "oom") if st.get(k)}}
+                                "gate_carry", "hybrid", "oom", "turned_back") if st.get(k)}}
     hybrid_run = bool(st.get("hybrid"))                      # BUILD 99: made in the hybrid lane (CPU/GPU), at full size
     write_state(cfg, gid, e["id"], st)
     h = logging.FileHandler(out / "run.log", encoding="utf-8")
@@ -767,6 +852,9 @@ def make(cfg: dict | None, gid: str, e: dict, art_url: str | None = None, env=No
                  "cloth": _make_thing}[e["kind"]]
         if e.get("from_shelf"):
             route = _from_shelf
+        elif e.get("route") == "off_words":
+            from . import route as _route              # BUILD 137: off the words route: held with the reason, never the card
+            route = _route.make
         elif e.get("route") in ("flat", "lettered", "glass") and e["kind"] == "prop" and not e.get("adopt"):
             from . import route as _route              # BUILD 131 Part 2: built by rule, never the card
             route = _route.make
@@ -892,12 +980,14 @@ def _paint_spec(cfg, gid, e, model: str) -> dict:
         except (TypeError, ValueError):
             _floor, _asked = 19, 0
         obj["picture_steps"] = max(_floor, _asked)
-    spec = {"batch": f"world_{gid}_{e['id']}"[:60], "models": [model], "resolutions": [1024], "faces": faces, "texture": texture,
+    res, res_line = resolution_for(cfg, gid, e)
+    notes.append(res_line)
+    spec = {"batch": f"world_{gid}_{e['id']}"[:60], "models": [model], "resolutions": [res], "faces": faces, "texture": texture,
             "minutes_per_model": int(e.get("minutes") or 60),
             "picture": {"unet": e.get("unet") or "flux-2-klein-4b.safetensors", "size": 1024, "seed": obj["seed"],
                         "always": always, "negative": negative},
             "objects": [obj]}
-    return {"spec": spec, "notes": notes, "words": words, "always": always}
+    return {"spec": spec, "notes": notes, "words": words, "always": always, "resolution": res, "resolution_line": res_line}
 
 
 def _make_thing(cfg, gid, e, out, art_url=None, use_lock=True, beat=None, local_out=None, env=None, blender_python=None,
@@ -932,7 +1022,9 @@ def _make_thing(cfg, gid, e, out, art_url=None, use_lock=True, beat=None, local_
     if not row.get("ok") or not raw.exists():
         return {"state": "failed", "error": "no 3D model was made: " + str(row.get("error") or "see run.log")[:600], "notes": p["notes"]}
     return _check_and_place(cfg, gid, e, out, raw, out / "pictures" / f"{e['id']}.png", env, blender_python,
-                            extra={"engine": model, "notes": p["notes"], "words_used": p["words"]})
+                            extra={"engine": model, "notes": p["notes"], "words_used": p["words"],
+                                   "resolution": row.get("resolution") or p.get("resolution"), "resolution_line": p.get("resolution_line"),
+                                   "texture_conditioning": row.get("texture_conditioning")})
 
 
 def _result(res: dict, check: str) -> dict | None:
@@ -1174,13 +1266,13 @@ def place_final(cfg, e, raw: Path, out: Path, rotation=None, env=None, blender_p
         # BUILD 84 (2f): a thing that hangs keeps its own separate pieces (a chandelier's crystal drops are each under
         # the 2% that counts as a scrap, and tidying took nine of them off): only dust goes
         scraps = float(e.get("scraps") or (checks.HANG_SCRAPS if is_hanging(e) else checks.TIDY_SCRAPS))
-        t = tidy.tidy(env, raw, out / f"{e['id']}__tidy.glb", scraps=scraps, size=e["real_size_m"] or None,
+        t = tidy.tidy(env, raw, out / f"{e['id']}__tidy.glb", scraps=scraps, size=size_of(e),
                       python=blender_python)
         if t["ok"]:
             src, tidied = out / f"{e['id']}__tidy.glb", t["report"]
         else:
             log.warning("  not tidied (%s) — sized without Blender", t["error"][:300])
-    rep = meshio.place(src, final, size=e["real_size_m"] or None, rotation=rotation)
+    rep = meshio.place(src, final, size=size_of(e), rotation=rotation)
     log.info("  real size: %s (scale %.4f by %s)%s", rep["size_m"], rep["scale"], rep["by"] or "-", ", straightened" if rotation else "")
     return {"model": _rel(cfg, final), "size_m": rep["size_m"], "tidy": tidied, "straightened": bool(rotation)}
 
@@ -1346,7 +1438,20 @@ def _make_body(cfg, gid, e, out, art_url=None, use_lock=True, beat=None, local_o
     pic = out / "pictures" / f"{e['id']}.png"
     if is_animal(e):                    # BUILD 84 part 3: never the person's checks, skeleton or motions
         return _animal_after_body(cfg, gid, e, out, raw, pic, p, st0, env=env, blender_python=blender_python)
+    turned = None
+    try:                                     # BUILD 131 Part 1d: made turned a quarter (or round)? turned back by rule
+        from . import body_turn
+        turned = body_turn.straighten(raw)
+        if turned and turned.get("turned"):
+            log.info("  %s", turned["line"])
+        elif turned and not turned.get("front"):
+            log.info("  which way it faces: %s", turned["why"])
+    except Exception as ex:  # noqa: BLE001 — checked as made, then
+        log.warning("  which way it faces was not read (%s)", ex)
     res = checks.run(raw, pic, "body", e["tier"], cfg, out_picture=out / "checks.png")
+    if turned and turned.get("turned"):
+        res["results"] = [{"check": "turned_back", "ok": True, "line": turned["line"]}] + res["results"]
+        res["lines"] = [turned["line"]] + res["lines"]
     fixed = {}
     if not res["ok"] and not st0.get("as_made"):        # BUILD 78: released as made — its colours are left as they are
         # BUILD 40: blank glass and a body's colours are put right by the queue. The skeleton step reads the body from
@@ -1532,10 +1637,23 @@ def _make_wreck(cfg, gid, e, out, beat=None, **_):
     line = (f"Made from {src_id} (made and checked) plus damage: {r['hits']} hits, {r['faces_removed']} faces punched out, "
             f"scorch on {r['faces_scorched']} faces (strength {r['strength']}).")
     log.info("  %s", line)
+    # BUILD 131 (Part 1b): the damaged version gets its own check picture, like everything else, so it can be reviewed —
+    # it had none, and five sat waiting with nothing to look at. Its debris is made on purpose: judged as a modelled
+    # thing's parts (said, never held); level and blank glass as any made thing.
+    chk_lines, chk_pic = [], None
+    try:
+        pic = root_of(cfg) / src["picture"] if src.get("picture") else None
+        res = checks.run(final, pic if pic and pic.exists() else None, e["kind"], e["tier"], cfg, out_picture=out / "checks.png",
+                         only=("level", "loose", "glass"), hangs=is_hanging(e), made_by_hand=True)
+        chk_lines = res["lines"]
+        chk_pic = _rel(cfg, Path(res["picture"])) if res.get("picture") else None
+    except Exception as ex:  # noqa: BLE001 — the wreck stands without its picture; the report says so
+        chk_lines = [f"The damaged version's check picture could not be drawn ({type(ex).__name__}: {ex})."]
     return {"state": "made", "model": _rel(cfg, final), "picture": src.get("picture"), "engine": src.get("engine"),
             "adopted": src.get("adopted", False), "tidy": src.get("tidy"), "wreck_of": src_id, "damage": r,
             "size_m": {"width": round(float(hi[0] - lo[0]), 3), "height": round(float(hi[1] - lo[1]), 3), "depth": round(float(hi[2] - lo[2]), 3)},
-            "checks": [line, "The image-to-3D checks were done on the intact model."]}
+            "check_picture": chk_pic,
+            "checks": [line, "The image-to-3D checks were done on the intact model; the damaged one is checked below."] + chk_lines}
 
 
 def _make_head_on_body(cfg, gid, e, out, art_url=None, use_lock=True, beat=None, local_out=None, env=None, blender_python=None, **_):
@@ -1551,7 +1669,8 @@ def _make_head_on_body(cfg, gid, e, out, art_url=None, use_lock=True, beat=None,
     notes = [f"took “{x}” out of the head picture's words (expression belongs to animation and portraits)" for x in smiles]
     seed = int(e.get("seed") or 1001) + int(read_state(cfg, gid, e["id"]).get("tries", 1)) - 1
     hid = f"{e['id']}_head"
-    spec = {"batch": f"world_{gid}_{hid}"[:60], "models": ["trellis2"], "resolutions": [1024], "faces": 15000, "texture": 1024,
+    hres, _ = resolution_for(cfg, gid, {**e, "kind": "body"})          # a person's head: the people floor holds
+    spec = {"batch": f"world_{gid}_{hid}"[:60], "models": ["trellis2"], "resolutions": [hres], "faces": 15000, "texture": 1024,
             "minutes_per_model": 30, "picture": {"size": 1024, "seed": seed, "always": e.get("head_always") or heads.HEAD_ALWAYS,
                                                  "negative": heads.HEAD_NEGATIVE},
             "objects": [{"id": hid, "prompt": words, "seed": seed}]}
@@ -1694,7 +1813,7 @@ def _from_shelf(cfg, gid, e, out, env=None, blender_python=None, beat=None, **_)
     # legs, seat and rings), so here it is said, never held, and nothing is taken off. Nothing is tidied either: there are
     # no crumbs or split seams to mend, and Blender's re-export would only risk the shelf's own materials.
     res = checks.run(raw, None, e["kind"], e["tier"], cfg, out_picture=out / "checks.png", only=("level", "loose", "glass"),
-                     hangs=is_hanging(e))
+                     hangs=is_hanging(e), made_by_hand=True)        # BUILD 131: a shelf model's parts are its maker's
     for r in res["results"]:
         if r.get("check") == "loose" and not r.get("ok"):
             r["ok"], r["reported_only"] = True, True
@@ -1800,12 +1919,30 @@ def licence_keys(st: dict) -> list[str]:
 
 def to_review(cfg: dict | None, gid: str, e: dict, st: dict) -> str:
     """A made thing goes to Art -> Review & approve as a 'try' (the same place the 3D tabs send theirs). Returns its id."""
+    if e.get("tier") == "hand_prop" and st.get("model") and not st.get("hold"):
+        try:                                      # BUILD 131 Part 1c: where a fighter holds it and which way it points
+            from . import hold as _hold
+            glb = root_of(cfg) / st["model"]
+            h = dict(e["hold"], by="the entry") if isinstance(e.get("hold"), dict) and e["hold"].get("grip") else \
+                _hold.measure(glb, f"{e.get('words') or ''} {e['id']}")
+            if not h.get("by"):
+                h["picture"] = _rel(cfg, _hold.picture(glb, h, item_dir(cfg, gid, e["id"]) / "hold.png"))
+            glb.with_suffix(".hold.json").write_text(json.dumps(h, indent=1), encoding="utf-8")
+            st["hold"] = h
+        except Exception as ex:  # noqa: BLE001 — it goes to Review without one; the report says so
+            log.warning("  %s: no grip worked out (%s)", e["id"], ex)
     tdir = games_dir(cfg) / gid / "threed" / "tries" / slug(e["id"])
     tid = f"world-{slug(e['id'])}-{int(st.get('tries') or 1)}-{datetime.now():%m%d%H%M%S}"
     n = 1
     while (tdir / f"{tid}.json").exists():            # BUILD 78: a second try in the same second (placed again) never overwrites one
         n += 1
         tid = f"world-{slug(e['id'])}-{int(st.get('tries') or 1)}-{datetime.now():%m%d%H%M%S}-{n}"
+    chk_pic = st.get("check_picture")
+    try:                                              # BUILD 137 Part 5: a check picture a try, never written over by the next
+        from ..suite import review_clear
+        chk_pic = review_clear.keep_check_picture(cfg, gid, slug(e["id"]), tid, chk_pic)
+    except Exception as ex:  # noqa: BLE001
+        log.warning("  %s: its check picture was not kept for the try (%s)", e["id"], ex)
     kind = "body" if e["kind"] == "body" else ("building" if e["kind"] == "building" else "prop")
     steps = {}
     if st.get("picture"):
@@ -1827,7 +1964,9 @@ def to_review(cfg: dict | None, gid: str, e: dict, st: dict) -> str:
          "world_kind": e["kind"], "look": st.get("words_used") or e.get("words"), "from": "world", "world_id": e["id"],
          "tier": e["tier"], "real_size_m": e["real_size_m"], "height_m": e["real_size_m"].get("height"),
          "created": _now(), "t_ns": time.time_ns(), "by": "the world queue", "steps": steps,
-         "licence_keys": licence_keys(st), "checks": st.get("checks"), "check_picture": st.get("check_picture"),
+         "licence_keys": licence_keys(st), "check_picture": chk_pic,
+         "checks": ([st["resolution_line"]] if st.get("resolution_line") else []) + list(st.get("checks") or []),
+         **({"resolution": st["resolution"]} if st.get("resolution") else {}),
          **({"from_shelf": {"key": st["from_shelf"], "line": st.get("shelf_line"), "licence": st.get("shelf_licence"),
                             "size": st.get("shelf_size_note"), "picture": st.get("shelf_picture")}} if st.get("from_shelf") else {}),
          "review": {"state": "waiting", "by": "the world queue", "at": _now(),
@@ -1879,7 +2018,7 @@ def run(cfg: dict | None, gid: str, once: bool = False, until_empty: bool = Fals
                     if p not in getattr(run, "_said", set()):
                         log.warning("the list: %s", p)
                         run._said = getattr(run, "_said", set()) | {p}
-                e = next_item(items)
+                e = next_item(items, shelf_later(cfg, gid))
                 hy = _hybrid_turn(cfg, items, e, normal_since, hybrid_ready, art_url)
                 if hy is not None:
                     e = hy
@@ -2035,7 +2174,7 @@ def status(cfg: dict | None, gid: str) -> dict:
     counts: dict[str, int] = {}
     for e in items:
         counts[e["shown"]] = counts.get(e["shown"], 0) + 1
-    nxt = next_item(items)
+    nxt = next_item(items, shelf_later(cfg, gid))
     view = []
     for e in items:
         st = e["st"]

@@ -1,0 +1,19 @@
+{
+ "type": "portrait_paint",
+ "name": "painted_valkyrie",
+ "game": "turing_accords",
+ "slot_name": "valkyrie",
+ "portrait": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\valkyrie.png",
+ "picture": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\valkyrie_war\\pictures\\valkyrie_war.png",
+ "world_id": "valkyrie_war",
+ "rim": [
+  0.78,
+  0.05,
+  0.08
+ ],
+ "_name": "valkyrie",
+ "_mtime": 1796528583,
+ "batch": "pictures/portraits_painted",
+ "id": "20261205-224304-painted_valkyrie-a9ab",
+ "submitted_at": "2026-12-05T22:43:04"
+}

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="mm_export_wait.gd" id="1"]
+
+[node name="mm_export_wait" type="Node"]
+script = ExtResource("1")

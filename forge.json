@@ -90,5 +90,6 @@
       "library_dirs": []
     }
   },
-  "dted_dir": "local/dted"
+  "dted_dir": "local/dted",
+  "pick_folder": "out/SWEEPS_PICK_HERE"
 }

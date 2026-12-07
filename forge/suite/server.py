@@ -336,6 +336,25 @@ def act(cfg: dict, action: str, body: dict) -> dict:
         except (PermissionError, ValueError, FileNotFoundError) as e:
             return {"ok": False, "message": str(e)}
         return {"ok": False, "message": f"unknown action {action}"}
+    if action.startswith("bones_"):                                         # BUILD 136: 3D -> Bones, the bulk look
+        from . import bones as _bones
+        g = body.get("game") or current_game(cfg)
+        try:
+            if action == "bones_flag":
+                r = _bones.flag(cfg, g, str(body.get("place") or ""), str(body.get("reason") or ""), who)
+            elif action == "bones_unflag":
+                r = _bones.unflag(cfg, g, str(body.get("place") or ""), who)
+            elif action == "bones_approve_all":
+                r = _bones.approve_all(cfg, g, who)
+            elif action == "bones_take_in":
+                r = _bones.take_in(cfg, g, body.get("ids") or None)
+            else:
+                return {"ok": False, "message": f"unknown action {action}"}
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "message": str(e)}
+        if r.get("ok"):
+            _journal(cfg, "bones", f"bones:{body.get('place') or 'all'}", f"{who}: {r.get('message')}")
+        return r
     if action.startswith("polish_"):                                        # BUILD 108: the polish list
         from ..threed import polish as _polish
         g = body.get("game") or current_game(cfg)
@@ -1290,6 +1309,20 @@ class SuiteHandler(ui.Handler):
                     self._json(_polish.view(self.cfg, q.get("id", [current_game(self.cfg)])[0]))
                 except Exception as e:  # noqa: BLE001
                     self._json({"error": str(e), "lines": [], "counts": {}})
+            elif u.path == "/api/suite/bones":                                # BUILD 136: 3D -> Bones
+                from . import bones as _bones
+                try:
+                    self._json(_bones.view(self.cfg, q.get("id", [current_game(self.cfg)])[0]))
+                except Exception as e:  # noqa: BLE001
+                    self._json({"error": str(e), "kinds": [], "counts": {}})
+            elif u.path == "/suite/bonesfile":
+                from . import bones as _bones
+                f = _bones.contact_file(q.get("id", [current_game(self.cfg)])[0], q.get("p", [""])[0])
+                w = q.get("w", [""])[0]
+                body, ctype = picture_bytes(f, int(w) if w.isdigit() else None)
+                self._send(200, body, ctype)
+            elif u.path == "/suite/bones.js":
+                self._send(200, (Path(__file__).parent / "bones.js").read_bytes(), "text/javascript; charset=utf-8")
             elif u.path == "/suite/polish.js":
                 self._send(200, (Path(__file__).parent / "polish.js").read_bytes(), "text/javascript; charset=utf-8")
             elif u.path == "/api/suite/bridge":                               # BUILD 116: the Photoshop bridge

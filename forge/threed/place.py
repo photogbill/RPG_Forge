@@ -20,6 +20,8 @@ floor plans' own axes); up is z.
     anchors     {name: [x, y]}                                                   spawns, doors, where a cue stands
     floors      [{rect | arc | poly, z}]   where the floor is not at 0 (a stage, a pit, a tier): the game stands people
                                            and things there (BUILD 44); `base_z` is the lowest of them
+    stage_model "res://…/<x>.stage.glb"   a stage model built before (a place's bones): copied whole instead of
+                                           modelling the solids, which stay in the plan for walls and footing (BUILD 143)
 
 Compiling a place (`compile_place`):
     (a) `<id>.stage.glb` — the ground's kerbs and the plan-built solids, modelled (Blender, no graphics card);
@@ -196,6 +198,32 @@ def wanted_entries(place: dict, start_order: float = 0.0) -> list[dict]:
                 e[k2] = t[k2]
         out.append(e)
     return out
+
+
+def with_height_fits(place: dict, place_path) -> dict:
+    """BUILD 135 Part 1 (refit): a plan's own thing is fitted on the stage by its height, not its ground box, when its
+    model's world entry gives its real size as a height (the rule BUILD 100 gave the dresser's things), or when the plan
+    gives it a height and no ground size (the compiler's box is then a guess: 0.6 × the height, square). Scaled evenly to
+    its real size, its footprint is what the model is. Never a building, a tree, a body, a vehicle or an animal (a vehicle
+    whose height is wrong is a model to swap, not to refit). The plan itself is never changed."""
+    tall = _sized_by_height(Path(place_path))
+    out, n = [], 0
+    for t in place.get("things") or []:
+        if (not isinstance(t, dict) or t.get("fit") or t.get("enter") == "plan-built"
+                or str(t.get("kind")) in ("building", "tree", "body", "vehicle", "animal")):
+            out.append(t)
+            continue
+        s = t.get("size_m") if isinstance(t.get("size_m"), dict) else {}
+        h = float(s.get("height") or 0)
+        ground = bool(t.get("footprint") or s.get("width") or s.get("depth"))
+        wid = str(t.get("model") or world_id(place, t))
+        if wid in tall or (h > 0 and not ground):
+            t = {**t, "fit": "height", "size_m": {**s, "height": h or tall[wid]}}
+            n += 1
+        out.append(t)
+    if n:
+        log.info("  %d of the plan's things fitted by their height (their real size is a height)", n)
+    return {**place, "things": out} if n else place
 
 
 def with_dressing_out(place: dict, place_path) -> dict:
@@ -395,6 +423,20 @@ def stage_dir(cfg: dict | None, gid: str, place_id: str) -> Path | None:
 
 
 # ------------------------------------------------------------------------------------------------ compiling
+def stage_model_of(place: dict, place_path, out_dir) -> Path | None:
+    """BUILD 143: a plan's "stage_model" — a stage model built before (the place's bones), taken whole instead of modelling
+    the plan's solids. "res://…" is read from the game's project folder (the folder above the asset root that holds
+    `stages/<id>/`); any other path is read beside the plan. None when it is not there."""
+    ref = str(place.get("stage_model") or "")
+    if not ref:
+        return None
+    if ref.startswith("res://"):
+        p = Path(out_dir).resolve().parent.parent.parent / ref[len("res://"):]
+    else:
+        p = Path(ref) if Path(ref).is_absolute() else Path(place_path).resolve().parent / ref
+    return p if p.is_file() else None
+
+
 def run_build_stage(env, plan_path: Path, out: Path, minutes: float = 15, python=None) -> dict:
     """The plan-built solids, modelled by forge/threed/blender/build_stage.py in the rigging tools' Blender."""
     from .env import run_blender
@@ -510,7 +552,20 @@ def compile_place(cfg: dict | None, gid: str, place_path, out_dir, env=None, pyt
         rep["lines"].append(f"Dressing: {len(dressing.get('items') or [])} small things ({dress_copy.name}).")
     if any(k in place for k in LOOK_SWITCHES):
         rep["lines"].append("The look's compiler switches: " + ", ".join(f"{k} {place[k]}" for k in LOOK_SWITCHES if k in place) + ".")
-    if plan["solids"]:
+    taken = stage_model_of(place, place_path, out) if place.get("stage_model") else None
+    if place.get("stage_model") and taken is None:
+        return {"ok": False, "error": f"stage_model {place['stage_model']!r} is not there", "place": place["id"]}
+    if taken is not None:
+        # BUILD 143: the stage model is one built before (a place's bones, built and walked in Blender by the place run):
+        # it is copied whole, and its plan's solids and floors stay in the plan copy for the game's walls and footing.
+        import shutil
+        if taken.resolve() != model.resolve():
+            shutil.copyfile(taken, model)
+        rep.update(model=str(model))
+        rep["lines"].append(f"Stage model: taken whole from {taken} (built before; its {len(plan['solids'])} solids are "
+                            f"not modelled again).")
+        log.info("compile %s: stage model taken from %s", place["id"], taken)
+    elif plan["solids"]:
         r = run_build_stage(env, plan_path, model, minutes=minutes, python=python)
         if not r["ok"]:
             return {"ok": False, "error": r["error"], "place": place["id"]}
@@ -519,7 +574,7 @@ def compile_place(cfg: dict | None, gid: str, place_path, out_dir, env=None, pyt
                             f"{len(plan['solids'])} plan-built solids.")
     else:
         rep["lines"].append("No plan-built solids: the stage is its ground and its generated things.")
-    tl = things_list(with_dressing_out(place, place_path))
+    tl = things_list(with_dressing_out(with_height_fits(place, place_path), place_path))   # BUILD 135 Part 1
     things.write_text(json.dumps(tl, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     plan_copy = out / f"{place['id']}.place.json"
     if land is not None:

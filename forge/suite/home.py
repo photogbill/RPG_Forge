@@ -46,6 +46,16 @@ def _pc() -> str:
     return runwords.worker_pc()
 
 
+def _playable(cfg: dict) -> dict | None:
+    try:
+        from . import fast_status
+        from .server import current_game
+        return fast_status.playable(cfg, current_game(cfg))
+    except Exception as ex:  # noqa: BLE001 — Home shows everything else without it
+        log.warning("home: playable minutes not read (%s)", ex)
+        return None
+
+
 def data(cfg: dict, ui_state) -> dict:
     """Everything Home shows. `ui_state` is the dashboard's State (it caches the done folder)."""
     t0 = time.time()
@@ -97,6 +107,7 @@ def data(cfg: dict, ui_state) -> dict:
         "actions": actions,
         "paths": {"log": str(logf if logf.exists() else cfgmod.path_of(cfg, "logs")), "jobs": str(cfgmod.path_of(cfg, "jobs")),
                   "out": str(out_root)},
+        "playable": _playable(cfg),                       # BUILD 131 Part 6: the number the whole suite exists to raise
         "took_ms": int((time.time() - t0) * 1000),
         "time": datetime.now().strftime("%H:%M:%S"),
     }

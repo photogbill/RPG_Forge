@@ -1,0 +1,14 @@
+{
+ "type": "portrait_paint",
+ "name": "painted_nemesis",
+ "game": "turing_accords",
+ "slot_name": "nemesis",
+ "portrait": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\nemesis.png",
+ "picture": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\nemesis\\pictures\\nemesis.png",
+ "world_id": "nemesis",
+ "_name": "nemesis",
+ "_mtime": 1796528582,
+ "batch": "pictures/portraits_painted",
+ "id": "20261205-224304-painted_nemesis-efff",
+ "submitted_at": "2026-12-05T22:43:04"
+}

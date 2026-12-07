@@ -1,0 +1,19 @@
+{
+ "type": "portrait_paint",
+ "name": "painted_sarah",
+ "game": "turing_accords",
+ "slot_name": "sarah",
+ "portrait": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\sarah.png",
+ "picture": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\sarah_guardian\\pictures\\sarah_guardian.png",
+ "world_id": "sarah_guardian",
+ "rim": [
+  0.25,
+  0.9,
+  1.0
+ ],
+ "_name": "sarah",
+ "_mtime": 1796528583,
+ "batch": "pictures/portraits_painted",
+ "id": "20261205-224304-painted_sarah-fc54",
+ "submitted_at": "2026-12-05T22:43:04"
+}

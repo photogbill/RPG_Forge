@@ -1,0 +1,15 @@
+{
+ "type": "portrait_paint",
+ "name": "painted_bill_boy",
+ "game": "turing_accords",
+ "slot_name": "bill_boy",
+ "portrait": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\bill_boy.png",
+ "picture": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\bill_boy\\pictures\\bill_boy.png",
+ "world_id": "bill_boy",
+ "who": "a boy of ten",
+ "_name": "bill_boy",
+ "_mtime": 1796528582,
+ "batch": "pictures/portraits_painted",
+ "id": "20261205-224304-painted_bill_boy-4de1",
+ "submitted_at": "2026-12-05T22:43:04"
+}

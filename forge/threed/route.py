@@ -66,6 +66,9 @@ def guess(entry: dict) -> dict:
     own = str(entry.get("route") or "").lower()
     if own in ROUTES and entry.get("route_by") in (None, "entry"):      # normalise's own guess is not the entry's say
         return {"route": own, "why": "the entry says so", "by": "entry"}
+    if entry.get("off_words") and not (entry.get("from_shelf") or entry.get("adopt")):     # BUILD 137 Part 5
+        rec = entry["off_words"] if isinstance(entry["off_words"], dict) else {}
+        return {"route": "off_words", "why": rec.get("why") or "refused twice for the same wrong shape", "by": "refusals"}
     if entry.get("kind") not in ("prop",) or entry.get("from_shelf") or entry.get("adopt") or entry.get("wreck_of") \
             or entry.get("panel") or entry.get("image"):
         return {"route": "card", "why": "", "by": "kind"}
@@ -163,10 +166,12 @@ def _contents_card(cfg, gid, e, out: Path, art_url=None, use_lock=True) -> Path 
 
 
 def make(cfg, gid, e, out, art_url=None, use_lock=True, beat=None, env=None, blender_python=None, **_) -> dict:
-    """The world queue's route for a flat, lettered or glass thing."""
+    """The world queue's route for a flat, lettered or glass thing (and the hold for a thing off the words route)."""
     from . import rulekit, world
     r = guess(e)
     route = r["route"]
+    if route == "off_words":
+        return {"state": "held", "held_by": "route", "route": "off_words", "why": off_words_reason(e)}
     out = Path(out)
     low = body_of(str(e.get("words") or "")).lower()
     if route == "glass" and not re.search(rf"\b({GLASS_CASE})\b", low) and not GLASS_FRONT.search(low) \
@@ -208,13 +213,28 @@ def make(cfg, gid, e, out, art_url=None, use_lock=True, beat=None, env=None, ble
     return res
 
 
+NEXT_WORDS = {"shelf": "the shelf first (a collected model whose licence allows a game that is sold), else a person's picture",
+              "picture": "a person's picture of exactly the view needed (a flat side profile for a long thing)",
+              "hand": "built by hand in Blender from its concept",
+              "rule": "built by rule (a plain block with the right materials), not generated"}
+
+
+def off_words_reason(e: dict) -> list[str]:
+    """BUILD 137 Part 5: refused twice for the same wrong shape, a thing leaves the words route. Words won't fix a shape."""
+    rec = e.get("off_words") if isinstance(e.get("off_words"), dict) else {}
+    nxt = rec.get("next") or "shelf"
+    s = (f"Off the words route: {rec.get('why') or 'refused twice for the same wrong shape'}. Words won't fix the shape, so it "
+         f"is not sent to the card again. Next: {NEXT_WORDS.get(nxt, nxt)}.")
+    return [s + (f" ({rec['note']})" if rec.get("note") else "")]
+
+
 def preview(items: list[dict]) -> dict:
     """What the routing says about a list of entries, nothing changed: {route: [ids]} and the reason for each."""
-    out = {k: [] for k in ROUTES}
+    out = {k: [] for k in ROUTES + ("off_words",)}
     why = {}
     for e in items:
         g = guess(e)
-        out[g["route"]].append(e["id"])
+        out.setdefault(g["route"], []).append(e["id"])
         if g["why"]:
             why[e["id"]] = g["why"]
     return {"routes": out, "why": why, "counts": {k: len(v) for k, v in out.items()}}

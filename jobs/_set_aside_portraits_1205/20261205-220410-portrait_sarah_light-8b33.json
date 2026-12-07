@@ -1,0 +1,19 @@
+{
+ "type": "model_portrait",
+ "name": "portrait_sarah_light",
+ "model": "D:\\Turing Accords Game\\project\\assets\\models\\characters\\sarah_light_moves.glb",
+ "world_id": null,
+ "game": "turing_accords",
+ "slot_name": "sarah_light",
+ "size": 768,
+ "rim": [
+  0.25,
+  0.9,
+  1.0
+ ],
+ "_dest": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\sarah_light.png",
+ "_item": "sarah_light",
+ "batch": "pictures/portraits",
+ "id": "20261205-220410-portrait_sarah_light-8b33",
+ "submitted_at": "2026-12-05T22:04:10"
+}

@@ -12,7 +12,8 @@ Built so far (Checklist A, BUILD 83 §B1):
                    its kind's target, and the largest empty stretch (the same file; targets in area_rules.json)
   8  Delivered   — every thing the place puts on the world list is delivered into the game; nothing is still a stand-in
   10 People      — the place's people are described (<game folder>/data/people/<place>.json, BUILD_RULES)
-Every other check is listed as "not built yet", never as a pass. Nothing here names a game, and nothing is changed but
+BUILD 131 Part 7 (forge/threed/areacheck_more.py): 1 scale, 2 stretch, 3 grounding, 4 clipping, 5 sharpness, 9 the look
+(its pictures), 10 signature and music. What still can't be measured is listed, never as a pass. Nothing here names a game, and nothing is changed but
 the report.
 """
 from __future__ import annotations
@@ -22,8 +23,8 @@ import os
 from datetime import datetime
 from pathlib import Path
 
-NOT_BUILT = ["1 scale", "2 stretch", "3 grounding", "4 clipping", "5 sharpness",
-             "9 the look holds", "10 signature and music (people is built)"]
+# BUILD 131 Part 7: checks 1-5, 9 and 10 are built (forge/threed/areacheck_more.py); what is still not measured is said here
+NOT_BUILT = ["9 BUILD 79's look check on the pictures, and the frame rate", "3 the stage's own ground heights"]
 
 
 def check_dressing_and_repeats(cfg, gid: str, pid: str, game_root=None) -> list[dict]:
@@ -47,6 +48,24 @@ def check_dressing_and_repeats(cfg, gid: str, pid: str, game_root=None) -> list[
                 {"id": "dressing", "ok": None, "line": f"Dressing: could not be measured ({type(ex).__name__}: {ex})."}]
 
 
+def _measured(cfg, gid: str, pid: str, game_root=None) -> list[dict]:
+    """Checks 1-5, 9 and 10 (BUILD 131 Part 7). A failure to measure is a line that says so, never a pass."""
+    try:
+        from ..suite import places3d
+        from . import areacheck_dressing as ad, areacheck_more as am, world
+        gdir = places3d.places_dir(cfg, gid)
+        rules = ad.load_rules(gdir.parent / "area_rules.json")
+        plan, extra, look = ad.read_place(gdir, pid)
+        things = ad.things_of(plan, extra, ad.load_sizes(world.list_dir(cfg, gid)), rules, look)
+        stage = Path(game_root) / "project" / "data" / "stage.json" if game_root else None
+        pics = places3d.pictures_dir(cfg, gid) / world.slug(pid)
+        looks = sorted(str(x) for x in pics.glob("look_*.png")) if pics.is_dir() else []
+        return am.measure(cfg, gid, pid, things, plan, game_root, looks, ad.camera_view(stage, rules))
+    except Exception as ex:  # noqa: BLE001
+        return [{"id": "measured", "ok": None, "line": f"Scale, stretch, grounding, clipping, sharpness, the look, finished: "
+                 f"could not be measured ({type(ex).__name__}: {ex})."}]
+
+
 def report_dir(cfg, gid: str, pid: str) -> Path:
     from .. import config as cfgmod
     return cfgmod.path_of(cfg, "out") / "areas" / gid / pid
@@ -68,6 +87,8 @@ def check_people(game_root, pid: str) -> dict:
     if not game_root:
         return {"id": "people", "ok": None, "line": "People: the game folder is not set on this computer — not measurable."}
     p = Path(game_root) / "data" / "people" / f"{pid}.json"
+    if not p.exists():                       # BUILD 131: a game whose data lives in project/data (its Godot project)
+        p = Path(game_root) / "project" / "data" / "people" / f"{pid}.json"
     if not p.exists():
         return {"id": "people", "ok": False, "line": f"People: not described yet — write data/people/{pid}.json (its prompts, "
                 "a person a line, BUILD 70 part 3)."}
@@ -81,6 +102,31 @@ def check_people(game_root, pid: str) -> dict:
     return {"id": "people", "ok": True, "line": f"People: {n} described."}
 
 
+def check_delivered_drawn(cfg, gid: str, pid: str) -> dict | None:
+    """BUILD 135 Part 4: delivered as the stage sees it — every placed thing of the compiled stage whose model is in the game's
+    models folder (beside its stages folder) is drawn as itself; the rest are grey boxes, found stand-ins or dressing that waits
+    unseen. None when the place has no compiled stage (the world-list measure is used)."""
+    try:
+        from .areacheck_more import compiled_rows
+        from .place import stage_dir
+        rows = [r for r in compiled_rows(cfg, gid, pid).values() if r.get("model") and not r.get("plan_built")]
+        sd = stage_dir(cfg, gid, pid)
+        if not rows or sd is None:
+            return None
+        models = Path(sd).parent.parent / "models"
+        have = {p.stem for p in models.rglob("*.glb")} if models.is_dir() else set()
+    except Exception:  # noqa: BLE001
+        return None
+    left = [r for r in rows if str(r["model"]) not in have]
+    if not left:
+        return {"id": "delivered", "ok": True, "line": f"Delivered: all {len(rows)} placed things are in the game, each drawn as itself."}
+    by = sorted({str(r["model"]) for r in left})
+    return {"id": "delivered", "ok": False,
+            "line": f"Delivered: {len(rows) - len(left)} of {len(rows)} placed things are in the game; {len(left)} are not "
+                    f"({len(by)} models) — a grey box, a found stand-in or waiting unseen until each is delivered.",
+            "flags": [{"id": r["id"], "kind": r.get("kind"), "now": "not delivered", "why": str(r["model"])} for r in left]}
+
+
 def check(cfg, gid: str, pid: str, status: dict | None = None, game_root=None, write: bool = True) -> dict:
     from ..suite import games, places3d
     from . import world
@@ -91,10 +137,12 @@ def check(cfg, gid: str, pid: str, status: dict | None = None, game_root=None, w
             game_root = games.game_root(cfg, gid)
         except Exception:  # noqa: BLE001
             game_root = None
-    checks = check_dressing_and_repeats(cfg, gid, pid, game_root) + [check_delivered(things), check_people(game_root, pid)]
+    checks = check_dressing_and_repeats(cfg, gid, pid, game_root) + [check_delivered_drawn(cfg, gid, pid) or check_delivered(things),
+                                                                      check_people(game_root, pid)]
+    checks = _measured(cfg, gid, pid, game_root) + checks
     rep = {"place": pid, "game": gid, "at": datetime.now().isoformat(timespec="seconds"), "checks": checks,
            "passed": sum(1 for c in checks if c["ok"] is True), "flagged": sum(1 for c in checks if c["ok"] is False),
-           "not_built_yet": NOT_BUILT, "fable_review": "Checklist B (Fable's eyes) and approval: BUILD 83 Part C, not built yet"}
+           "not_built_yet": NOT_BUILT, "fable_review": "Checklist B (Fable's eyes) and approval: BUILD 83 Part C"}
     if write:
         d = report_dir(cfg, gid, pid)
         d.mkdir(parents=True, exist_ok=True)
@@ -109,7 +157,7 @@ def check(cfg, gid: str, pid: str, status: dict | None = None, game_root=None, w
                     md.append(f"    - {f['id']} ({f.get('kind')}): {f.get('now')}" + (f" — {f['why']}" if f.get("why") else ""))
                 else:
                     md.append(f"    - {c['id']}: {f.get('why')}" + (f" at {f['at']}" if f.get("at") else ""))
-        md += ["", "Not built yet: " + ", ".join(NOT_BUILT) + ".", rep["fable_review"]]
+        md += ["", "Not measured yet: " + ", ".join(NOT_BUILT) + ".", rep["fable_review"]]
         (d / "report.md").write_text("\n".join(md) + "\n", encoding="utf-8")
         rep["report"] = str(d / "report.md")
     return rep

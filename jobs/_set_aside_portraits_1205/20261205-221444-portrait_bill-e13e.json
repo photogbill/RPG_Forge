@@ -1,0 +1,14 @@
+{
+ "type": "model_portrait",
+ "name": "portrait_bill",
+ "model": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\bill_war\\moves\\bill_war_moves.glb",
+ "world_id": "bill_war",
+ "game": "turing_accords",
+ "slot_name": "bill",
+ "size": 768,
+ "_dest": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\bill.png",
+ "_item": "bill",
+ "batch": "pictures/portraits",
+ "id": "20261205-221444-portrait_bill-e13e",
+ "submitted_at": "2026-12-05T22:14:44"
+}

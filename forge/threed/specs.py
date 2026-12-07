@@ -18,7 +18,7 @@ MODEL_3D = {
     "required": [],
     "optional": {"image": None, "prompt": "", "always": None, "negative": None, "kind": "body", "model": None, "seed": 1001,
                  "size": 1024, "unet": "flux-2-klein-4b.safetensors", "resolutions": [1024], "faces": 60000, "texture": 2048,
-                 "seed3d": None, "minutes": 60, "real_size_m": None, "tidy": None, "scraps": 0.02, "game": None,
+                 "seed3d": None, "texture_conditioning": None, "minutes": 60, "real_size_m": None, "tidy": None, "scraps": 0.02, "game": None,
                  "character": None, "try_id": None},
 }
 

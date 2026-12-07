@@ -1,0 +1,14 @@
+{
+ "type": "model_portrait",
+ "name": "portrait_aphrodite",
+ "model": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\aphrodite\\moves\\aphrodite_moves.glb",
+ "world_id": "aphrodite",
+ "game": "turing_accords",
+ "slot_name": "aphrodite",
+ "size": 768,
+ "_dest": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\aphrodite.png",
+ "_item": "aphrodite",
+ "batch": "pictures/portraits",
+ "id": "20261205-221444-portrait_aphrodite-860a",
+ "submitted_at": "2026-12-05T22:14:44"
+}

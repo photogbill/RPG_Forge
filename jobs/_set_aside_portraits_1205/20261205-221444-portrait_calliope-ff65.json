@@ -1,0 +1,14 @@
+{
+ "type": "model_portrait",
+ "name": "portrait_calliope",
+ "model": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\calliope_ghost_years\\moves\\calliope_ghost_years_moves.glb",
+ "world_id": "calliope_ghost_years",
+ "game": "turing_accords",
+ "slot_name": "calliope",
+ "size": 768,
+ "_dest": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\calliope.png",
+ "_item": "calliope",
+ "batch": "pictures/portraits",
+ "id": "20261205-221444-portrait_calliope-ff65",
+ "submitted_at": "2026-12-05T22:14:44"
+}

@@ -507,6 +507,14 @@ def review_list(cfg: dict, gid: str) -> dict:
                 "check_picture": file_url(t.get("check_picture")), "world_kind": t.get("world_kind"),
                 "from_shelf": t.get("from_shelf")}
         (waiting if r.get("state") == "waiting" else decided).append(item)
+    try:                                     # BUILD 137 Part 5: why a picture is missing, or shared with a newer try
+        from . import review_clear
+        review_clear.annotate(cfg, gid, waiting)
+        for it in waiting:
+            if it.get("check_picture") and not str(it["check_picture"]).startswith("/suite/"):
+                it["check_picture"] = file_url(it["check_picture"])
+    except Exception as e:  # noqa: BLE001 — the page shows what it can
+        log.warning("3d: review notes not added (%s)", e)
     return {"waiting": waiting, "decided": decided[:30], "approved": _read(tdir(cfg, gid) / "approved.json", {})}
 
 
@@ -545,6 +553,8 @@ def decide(cfg: dict, gid: str, tid: str, verdict: str, who: str | None, note: s
         raise ThreeDRefused("approve or reject")
     who = _approver(cfg, gid, who, "approving a model" if verdict == "approve" else "turning a model down")
     t = refresh(cfg, gid, load_try(cfg, gid, tid))
+    if (t.get("review") or {}).get("state") == "set_aside":       # BUILD 137 Part 5
+        raise ThreeDRefused(f"try {tid} was set aside ({(t.get('review') or {}).get('why') or 'no reason given'}) — Undo that first")
     files = _deliver_files(t, cfg, gid)
     if verdict == "approve":
         ok, lines = _licence_check(cfg, t)
@@ -570,7 +580,13 @@ def decide(cfg: dict, gid: str, tid: str, verdict: str, who: str | None, note: s
     _save_try(cfg, gid, t)
     _sign(cfg, gid, who, "approve" if verdict == "approve" else "review", f"3d:{t['who']}",
           note=f"{'approved' if verdict == 'approve' else 'turned down'} try {tid}" + (f": {note}" if note else ""))
-    return {"ok": True, "message": ("Approved — held for Deliver." if verdict == "approve" else "Turned down — it stays in its try.")}
+    msg = "Approved — held for Deliver." if verdict == "approve" else "Turned down — it stays in its try."
+    if verdict == "approve":                 # BUILD 137 Part 5: older tries of the same thing leave the page by themselves
+        from . import review_clear
+        gone = review_clear.after_approve(cfg, gid, t, who)
+        if gone and gone.get("done"):
+            msg += f" {len(gone['done'])} older tr{'y' if len(gone['done']) == 1 else 'ies'} of it set aside as superseded."
+    return {"ok": True, "message": msg}
 
 
 def deliver(cfg: dict, gid: str, who: str | None, dry: bool = True, only: list | None = None,

@@ -1,0 +1,19 @@
+{
+ "type": "model_portrait",
+ "name": "portrait_sarah",
+ "model": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\sarah_guardian\\moves\\sarah_guardian_moves.glb",
+ "world_id": "sarah_guardian",
+ "game": "turing_accords",
+ "slot_name": "sarah",
+ "size": 768,
+ "rim": [
+  0.25,
+  0.9,
+  1.0
+ ],
+ "_dest": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\sarah.png",
+ "_item": "sarah",
+ "batch": "pictures/portraits",
+ "id": "20261205-222221-portrait_sarah-8e73",
+ "submitted_at": "2026-12-05T22:22:21"
+}

@@ -23,6 +23,12 @@ Named parameters are the forge's, not Material Maker's remotes: a graph's side f
 parameter each name moves and between which two values, and `patch` writes them into a copy before the export. One
 graph, two settings ("broken", "mended") = the same wall in two states.
 
+Waiting for the card: the program starts its rendering device on a background thread, and its command-line export
+does not wait for it, so on a fast start it uses a device that does not exist yet and crashes (exit 3221225477, a
+read near address zero; seen with 1.7 and 1.8, upstream issue 1506). This build refuses a scene named on the command
+line, so `ensure_wait` writes an override.cfg beside the program that runs mm_wait/mm_export_wait.tscn as the main
+scene: it waits for the device, then hands over to the program's own parse_args unchanged (the window opens as before).
+
 The program is used from where it is installed and its data folders are pointed at local/material_maker_data (as
 material_maker.bat does), so nothing is written to a user folder. Material Maker is MIT-licensed free software.
 """
@@ -85,6 +91,33 @@ def command(exe: Path, ptex: Path, out_dir: Path, name: str, size: int = 2048, t
     """The command line, in the order the program's parser needs (the export word first; see the module's notes)."""
     return [str(exe), "--export-material", "-t", str(target), "-o", Path(out_dir).as_posix(), "--size", str(int(size)),
             "--output-file", str(name), Path(ptex).as_posix()]
+
+
+WAIT_SCENE = Path(__file__).resolve().parent / "mm_wait" / "mm_export_wait.tscn"
+WAIT_MARK = "; written by the forge (forge/materials/mm.py ensure_wait): wait for the rendering device before exporting"
+
+
+def ensure_wait(exe: Path, scene: Path | None = None) -> str:
+    """Make sure override.cfg beside the program runs the waiting scene. Returns a note ("" when it was already so).
+    An override.cfg the forge did not write is left alone."""
+    if Path(exe).suffix.lower() == ".exe" and os.name != "nt":
+        return ""  # a Windows program seen from another system: its paths would be wrong there
+    scene = Path(scene or WAIT_SCENE)
+    cfgfile = Path(exe).parent / "override.cfg"
+    text = f'{WAIT_MARK}\n[application]\n\nrun/main_scene="{scene.as_posix()}"\n'
+    if cfgfile.is_file():
+        old = cfgfile.read_text(encoding="utf-8", errors="replace")
+        if old == text:
+            return ""
+        if WAIT_MARK not in old and "mm_export_wait" not in old:
+            return f"{cfgfile} is not the forge's, so it was left alone (the export may crash before the card is ready)"
+    if not scene.is_file():
+        return f"the waiting scene {scene} is missing (the export may crash before the card is ready)"
+    try:
+        cfgfile.write_text(text, encoding="utf-8")
+    except OSError as e:
+        return f"could not write {cfgfile} ({e}); the export may crash before the card is ready"
+    return f"wrote {cfgfile.name} beside the program so the export waits for the card"
 
 
 def run_exporter(cmd: list[str], env: dict, cwd: Path, timeout: int) -> tuple[int | None, str]:
@@ -317,6 +350,10 @@ def render(job: dict, ctx, out: Path, runner=None) -> dict:
     slot = str(job.get("slot_name") or (ptex.stem + (f"_{job['setting']}" if job.get("setting") else "")))
     work = out / f"{slot}.ptex"
     work.write_text(json.dumps(patched, indent="\t") + "\n", encoding="utf-8")
+    if runner is None:
+        note = ensure_wait(exe)
+        if note:
+            notes.append(note)
     cmd = command(exe, work, out, slot + "_mm", size, str(job.get("target") or TARGET))
     (out / "command.txt").write_text(subprocess.list2cmdline(cmd) + "\n", encoding="utf-8")
     t0 = time.time()

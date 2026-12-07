@@ -10,6 +10,8 @@
     decals        make every decal the game's places name (colour, normal, roughness)
     sheets        one sheet a town, and every place's ground with its wear on and off
     graphs        write forge/materials/graphs again from forge/materials/mmgraph.py
+    candidates    BUILD 137: a game's material candidates for named surfaces, made, shown on its places, on one sheet
+                  --name <list> [--sheet | --final] (forge/materials/candidates.py)
 
 Each command queues its jobs under its own batch and runs only those, here in this window — it does not start, stop
 or feed the art worker, and other people's waiting jobs are left exactly where they are. Run one again and it carries
@@ -428,9 +430,31 @@ def cmd_graphs(cfg: dict, args) -> int:
     return 0
 
 
+def cmd_candidates(cfg: dict, args) -> int:
+    """BUILD 137: material candidates for named surfaces, made, shown on the places, on one sheet."""
+    from . import candidates as C
+    if not args.name:
+        print("say which list: --name <name> (games/<game>/materials/slot_candidates/<name>.json)")
+        return 2
+    game = args.game or cfgmod.default_game(cfg)
+    try:
+        r = C.run(cfg, game, args.name, size=args.size, sheet_only=args.sheet, final=args.final)
+    except C.CandidatesError as e:
+        print(f"It stopped: {e}")
+        return 2
+    bad = [x for x in r.get("rows") or [] if not x.get("ok")]
+    for x in bad:
+        print(f"  not made: {x.get('name')}: {str(x.get('error'))[:300]}")
+    return 1 if bad else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m forge.materials", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["ff-proof", "ff-library", "ff-picks", "ff-recover", "ff-seeds", "mm-lint", "mm-first", "decals", "sheets", "graphs"])
+    ap.add_argument("command", choices=["ff-proof", "ff-library", "ff-picks", "ff-recover", "ff-seeds", "mm-lint", "mm-first", "decals", "sheets",
+                                        "graphs", "candidates"])
+    ap.add_argument("--name", default=None, help="candidates: the list's name (games/<id>/materials/slot_candidates/<name>.json)")
+    ap.add_argument("--sheet", action="store_true", help="candidates: only the pictures on the places and the sheet")
+    ap.add_argument("--final", action="store_true", help="candidates: make the picks at the list's final size")
     ap.add_argument("--game", default=None)
     ap.add_argument("--filter", action="append", help="ff-proof: an .ffxml to prove on (up to three)")
     ap.add_argument("--limit", type=int, default=0, help="ff-picks: at most this many this run")
@@ -438,7 +462,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--size", type=int, default=None)
     ap.add_argument("--only", action="append", help="mm-first: a graph; sheets: a town")
     args = ap.parse_args(argv)
-    if args.size is None:
+    if args.size is None and args.command != "candidates":
         args.size = 2048 if args.command == "mm-first" else 512
     cfg = cfgmod.load()
     cfgmod.ensure_dirs(cfg)
@@ -447,7 +471,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return {"ff-proof": cmd_ff_proof, "ff-library": cmd_ff_library, "ff-picks": cmd_ff_picks, "ff-recover": cmd_ff_recover, "ff-seeds": cmd_ff_seeds,
                 "mm-lint": cmd_mm_lint, "mm-first": cmd_mm_first, "decals": cmd_decals, "sheets": cmd_sheets,
-                "graphs": cmd_graphs}[args.command](cfg, args)
+                "graphs": cmd_graphs, "candidates": cmd_candidates}[args.command](cfg, args)
     except Exception as e:  # noqa: BLE001
         log.error("command %s failed: %s\n%s", args.command, e, traceback.format_exc())
         print(f"\nIt stopped: {e}\nThe whole story is in {logfile}. Tell Claude what this says.")

@@ -1,0 +1,19 @@
+{
+ "type": "model_portrait",
+ "name": "portrait_valkyrie",
+ "model": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\valkyrie_war\\moves\\valkyrie_war_moves.glb",
+ "world_id": "valkyrie_war",
+ "game": "turing_accords",
+ "slot_name": "valkyrie",
+ "size": 768,
+ "rim": [
+  0.78,
+  0.05,
+  0.08
+ ],
+ "_dest": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\valkyrie.png",
+ "_item": "valkyrie",
+ "batch": "pictures/portraits",
+ "id": "20261205-221756-portrait_valkyrie-6b55",
+ "submitted_at": "2026-12-05T22:17:56"
+}

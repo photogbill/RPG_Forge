@@ -224,9 +224,10 @@ def install(ns) -> None:
             rows.append({"place": pid, "dressing": dres["line"], "repeats": rep["line"],
                          "checks": {x["id"]: x["ok"] for x in base["checks"]} | {"repeats": rep["ok"], "dressing": dres["ok"]},
                          "lines": [x["line"] for x in base["checks"]],
-                         "not_measured_yet": ["scale", "stretch", "grounding", "clipping", "sharpness", "the look holds",
-                                              "life (Part 6)", "sound (Part 10)", "vista (Part 5)", "hero things (Part 2)",
-                                              "William has played it"]})
+                         "not_measured_yet": [x for x in ["scale", "stretch", "grounding", "clipping", "sharpness",
+                                                          "the look holds", "life (Part 6)", "sound (Part 10)",
+                                                          "vista (Part 5)", "hero things (Part 2)", "William has played it"]
+                                              if x not in {c["id"] for c in base["checks"] if c.get("ok") is not None}]})
         return done({"slice": name, "places": rows})
 
     # -------------------------------------------------------------------------------------------- William's camera

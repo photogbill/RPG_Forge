@@ -301,6 +301,27 @@ in shipped art) · `housekeeping.bat` (what in `out\` could be archived; deletes
   dressing). Compiling never starts generation; new world-list entries arrive held.
 - **Approving:** *Approve everything here* on 3D → World list and Art → Review & approve, with an **Undo** for each
   thing. *Deliver* copies the .glb, its motion sheet and provenance into the game and records it in `delivered.json`.
+- **What each place needs:** `python -m forge.placesneeds run` (or the connector's `places.needs`) reads every built
+  place (`out/places_run/<game>/<id>/`) and writes `needs.json` beside it: the fixtures its kind holds, each with the size
+  it must be (taken from the stage, so a shelf is never taller than its room); dressing by floor area and era (a vast
+  hall and a small shop never get the same count); and an empty section for what makes it that place, for a writer.
+  Then find first: a delivered model, then the shelf (licence allows a sold game), and only then a proposal per region in
+  `wanted_3d/_b137_proposals_<region>.json` — never queued. The report (`out/places_needs/<game>/REPORT.md`) says what a
+  full fill would cost on the world queue. Slots and densities: `forge/places_needs_rules.json`; a kind script may
+  declare its own `FIXTURES`.
+- **Material candidates for named surfaces:** a game lists a few candidates per surface (Filter Forge filters chosen
+  from their palette pictures, the forge's own Material Maker graphs in a named state) in
+  `games\<id>\materials\slot_candidates\<name>.json`; `material_candidates.bat <name>` makes them (processor, and the
+  card between two 3D models for Material Maker), puts candidate k of every surface on the built places in Blender, and
+  draws one sheet to pick from (`out\materials\<game>\candidates\<name>\sheet.png`). `... <name> final` makes the
+  picks at the final size. Until a filter is rendered, the sheet shows its palette picture. A candidate may also be one of
+  the forge's own numpy recipes (`forge/materials/procedural.py`, e.g. rock salt in three states), made in seconds with
+  no outside program.
+- **Clearing Review & approve:** a try nobody waits on can be **set aside** (`review.set_aside`, signed, the folder
+  kept, undone like an approval); approving a newer try sets every older try of the same thing aside by itself; each try
+  keeps its own check picture, and a try without one says why. A thing refused twice for the same wrong shape leaves
+  the words route (`review.refuse_shape`, `review.off_words`): it is held with the reason and goes to the shelf, a
+  person's picture, or a build by hand or by rule instead of the card.
 - **Focus:** `python -m forge.focus <place>` (or the connector's `focus.set`) holds everything except one place, so
   the art finishes one area first. `resume_all_art.bat` releases exactly what the focus held.
 
@@ -399,8 +420,8 @@ one name. Keep only one.
 | Overview | `status`, `clock.status`, `focus.status` | `focus.set`, `focus.resume` |
 | Art queue | `jobs.types`, `jobs.list`, `jobs.get` | `jobs.submit`, `jobs.submit_batch`, `jobs.retry_failed` |
 | World list | `world.list`, `world.redo_plan` | `world.add`, `world.hold`, `world.make_again`, `world.try_again`, `world.straighten`, `world.place_again`, `world.match_and_release`\*, `world.release_as_made`\* |
-| Approvals & delivery | `approvals.plan`, `approvals.log` | `approvals.all`\*, `approvals.undo`, `models.deliver`\* |
-| Places & areas | `places.list`, `places.show`, `areas.check`, `areas.board`, `slice.board` | `places.compile` (starts no generation), `places.take_pictures`, `places.paint_source` (BUILD 126: pictures to paint from — flat light, nobody in it, the engine's depth and what each pixel is; out/paint_source/<game>/<place>/) |
+| Approvals & delivery | `approvals.plan`, `approvals.log`, `review.superseded`, `review.off_words_list` | `approvals.all`\*, `approvals.undo`, `models.deliver`\*, `review.set_aside`\*, `review.clear_superseded`\*, `review.refuse_shape`\*, `review.off_words`\* |
+| Places & areas | `places.list`, `places.show`, `areas.check`, `areas.board`, `slice.board`, `places.needs_report`, `places.needs_show` | `places.needs` (writes needs and proposals; queues nothing), `places.compile` (starts no generation), `places.take_pictures`, `places.paint_source` (BUILD 126: pictures to paint from — flat light, nobody in it, the engine's depth and what each pixel is; out/paint_source/<game>/<place>/) |
 | Blender | `blender.profiles`, `blender.status` | `blender.run` (a script in Blender, in the background, with one add-on profile) |
 | Photographic Studio | `studio.schema` | `studio.run` (edit, clean, match, depth, cutout, relight, restore, stack…) |
 | Photos & libraries | `scans.list`, `library.search` (incl. Poly Haven online) | `scans.intake`, `library.import` (Poly Haven, ambientCG, a folder with its licence line) |
@@ -488,7 +509,7 @@ The two exceptions: **Godot** is set per computer in the suite (**Settings → T
 | **Blender** | blender.org (5.x) | `forge.json → threed.blender_program` | Add-ons are enabled per job from *profiles* (trees, buildings, ruins, terrain, godot_export…): `forge/threed/blender/profiles.json`, listed in `docs/BLENDER_ADDONS.md`. Install an add-on in Blender once and add it to a profile. |
 | **Godot** | godotengine.org, or the copy inside your game folder | Settings → This computer → Godot; your adapter's `play_command()` says how to start the game at a place | 3D → Places → *Open in the game here* and *Take the pictures* |
 | **Filter Forge** | Its installer (needs your licence for commercial use) | `forge.json → tools.filter_forge.exe` (the command-line renderer, `FFXCmdRenderer-x64.exe`); `library_dirs` adds filter folders | `filter_forge` jobs; `ff_picks.bat`; `docs/MATERIALS.md` |
-| **Material Maker** | github.com/RodZill4/material-maker (MIT); unzip into `engines\material_maker` | Automatic there, otherwise `tools.material_maker.exe` | `material_maker` jobs; `material_maker.bat` |
+| **Material Maker** | github.com/RodZill4/material-maker (MIT); unzip into `engines\material_maker` | Automatic there, otherwise `tools.material_maker.exe`. The forge writes an `override.cfg` beside the program so its command-line export waits for the graphics card (without it, 1.7 and 1.8 crash on export) | `material_maker` jobs; `material_maker.bat` |
 | **Photographic Studio By Bill** | Its own repository | `STUDIO_DIR` = its folder | `studio.run` from Claude; `scans_intake.bat` develops raw photos with it |
 | **RealityScan** | Epic Games Launcher | Found in its usual install paths | Object scans in `scans\incoming\<date>_<subject>\` → `scans_intake.bat` |
 | **faster-whisper** · **Rhubarb** | `get_whisper.bat` · `get_rhubarb.bat` (into the forge folder) | Automatic | Word times and mouth shapes for spoken lines; Characters → Voice bench |
@@ -638,3 +659,13 @@ tests/              pytest
 
 MIT for the code. Models, palettes, outside tools and library assets carry their own licences — see `docs/LICENSING.md`,
 `models/models.json` and the tool register (`tools.list`).
+
+
+### Bones: every built place, walked and judged (BUILD 136)
+`python -m forge.placestakein [ids] [--skip-fresh --budget-s 140]` takes the overnight builder's places into the game as
+stages (developer-only, greybox); the Workbench's **3D -> Bones** shows every one on one page with one approve button and
+a flag per sheet. `tools/start_place_build.py` starts `blender_build_all`'s run from another process.
+`tools/start_take_in.py` runs the take-in as its own process (large places need the memory).
+`python -m forge.terrain.place_ground specs...` makes a place's real ground: DTED heights at every post, rotated to the
+place, an implausible regional slope eased (recorded), then made relief (noise, washes, rises, channels, pads, roads held
+to a grade); writes `<id>.npy`, `<id>.ground.json` (provenance) and a relief picture. Kind `open_land:real` builds on it.

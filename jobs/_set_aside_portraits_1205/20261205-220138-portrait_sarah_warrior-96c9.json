@@ -1,0 +1,19 @@
+{
+ "type": "model_portrait",
+ "name": "portrait_sarah_warrior",
+ "model": "D:\\RPG_Forge\\out\\3d\\world\\turing_accords\\sarah_warrior\\moves\\sarah_warrior_moves.glb",
+ "world_id": "sarah_warrior",
+ "game": "turing_accords",
+ "slot_name": "sarah_warrior",
+ "size": 768,
+ "rim": [
+  0.25,
+  0.9,
+  1.0
+ ],
+ "_dest": "D:\\RPG_Forge\\out\\pictures\\turing_accords\\portraits\\sarah_warrior.png",
+ "_item": "sarah_warrior",
+ "batch": "pictures/portraits",
+ "id": "20261205-220138-portrait_sarah_warrior-96c9",
+ "submitted_at": "2026-12-05T22:01:38"
+}

@@ -28,6 +28,25 @@ if /i "%~1"=="sheet" (
   python -m forge.threed.portraitpaint sheet
   goto done
 )
+rem One double-click does it all: leftovers of a stopped run are set aside, and ComfyUI is started if it is not up.
+if not exist jobs\_set_aside_portraits mkdir jobs\_set_aside_portraits
+move /y jobs\pending\*-portrait_*.json jobs\_set_aside_portraits\ >nul 2>nul
+move /y jobs\running\*-portrait_*.json jobs\_set_aside_portraits\ >nul 2>nul
+python -m forge comfy-up >nul
+if not errorlevel 1 goto comfyok
+echo Starting ComfyUI in its own minimised window ...
+start "ComfyUI" /min "%~dp0start_comfy.bat"
+set /a N=0
+:waitcomfy
+timeout /t 10 >nul
+python -m forge comfy-up >nul
+if not errorlevel 1 goto comfyok
+set /a N+=1
+if %N% lss 30 goto waitcomfy
+echo ComfyUI did not come up in 5 minutes - open its window (taskbar: ComfyUI) and read the last lines. Nothing was painted.
+goto done
+:comfyok
+echo ComfyUI is up.
 echo Taking any body portrait that is missing (on the processor) ...
 python -m forge.threed.modelpics portraits
 echo.

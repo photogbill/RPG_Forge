@@ -308,7 +308,53 @@ def chalked_wall() -> Graph:
     return g
 
 
-RECIPES = (canvas, fused_glass, whitewash_brick, chalked_wall, ash_crust, caliche)
+def halite() -> Graph:
+    """Halite (rock salt): grey-white in wavy bands with thin darker seams, cubic grains that catch the light — glassy where
+    a face is cut, frosted where it has stood open to the air for years, dark and mirror-smooth where it is wet."""
+    g = Graph("halite", "Halite (rock salt)")
+    wave = g.perlin(3, it=3, pers=0.5)
+    bands = g.warp(g.perlin(1, 14, it=6, pers=0.55), wave, 0.12, name="bands")           # strata: stretched, then bent
+    seam_src = g.warp(g.perlin(1, 22, it=5, pers=0.5), wave, 0.12)
+    seam = g.ramp(seam_src, [(0.44, 1.0), (0.5, 0.0), (0.56, 1.0)], name="seam_lines")    # a thin dark line where it crosses 0.5
+    grains = g.voronoi(12, intensity=0.6)
+    grain_lit = g.ramp(grains, [(0.0, 0.86), (1.0, 1.0)])
+    h0 = g.blend(grains, bands, 0.35)
+    height = g.blend(seam, h0, 0.0, MULTIPLY, name="seam_height")
+    base = g.ramp(bands, [(0.0, (0.60, 0.60, 0.59)), (0.35, (0.79, 0.79, 0.78)), (0.7, (0.89, 0.89, 0.87)), (1.0, (0.95, 0.94, 0.92))])
+    c1 = g.blend(grain_lit, base, 0.3, MULTIPLY)
+    c2 = g.blend(seam, c1, 0.0, MULTIPLY, name="seam_colour")
+    frost_mask = g.ash_mask(6, 0.35, 0.7)
+    c3 = g.blend(g.flat(0.96, 0.96, 0.95), c2, 0.0, mask=frost_mask, name="frost_colour")
+    c4 = g.blend(g.flat(0.55, 0.56, 0.58), c3, 0.0, MULTIPLY, name="wet_colour")
+    r0 = g.ramp(grains, [(0.0, 0.10), (1.0, 0.28)])                                         # a cut face: glassy grains
+    r1 = g.blend(g.ramp(g.perlin(9, it=6, pers=0.6), [(0.0, 0.72), (1.0, 0.94)]), r0, 0.0, name="frost_rough")
+    rough = g.blend(g.flat(0.04), r1, 0.0, name="wet_rough")
+    g.finish(c4, height, rough, relief=0.7, depth_scale=0.2)
+    g.named("seams", "how dark and deep the seams between the bands are", 0.5, amount("seam_height", 0.0, 0.7), amount("seam_colour", 0.0, 0.8))
+    g.named("frost", "old faces: frosted white, rough", 0.0, amount("frost_colour", 0.0, 0.75), amount("frost_rough", 0.0, 0.95))
+    g.named("wet", "wet: darker and mirror-smooth", 0.0, amount("wet_colour", 0.0, 0.85), amount("wet_rough", 0.0, 0.9))
+    g.side.update(label=g.label, what=halite.__doc__, settings={"cut": {"seams": 0.6, "frost": 0.1, "wet": 0.0},
+                                                                "old": {"seams": 0.45, "frost": 0.9, "wet": 0.0},
+                                                                "wet": {"seams": 0.6, "frost": 0.0, "wet": 0.9}})
+    return g
+
+
+RECIPES = (canvas, fused_glass, whitewash_brick, chalked_wall, ash_crust, caliche, halite)
+
+
+def write_graph(g: Graph, dest: Path | None = None) -> Path:
+    """One recipe's .ptex and side file (BUILD 137: write one without rewriting the others, which may have been tuned)."""
+    dest = Path(dest or GRAPHS)
+    dest.mkdir(parents=True, exist_ok=True)
+    p = dest / f"{g.name}.ptex"
+    p.write_text(json.dumps(g.to_json(), indent="\t") + "\n", encoding="utf-8", newline="\n")
+    side = {"name": g.name, "label": g.side.get("label"), "what": " ".join(str(g.side.get("what") or "").split()),
+            "made_by": "forge/materials/mmgraph.py - written from the node library, tuned after the first export",
+            "licence": "the graph is part of the forge (its licence); Material Maker itself is MIT",
+            "needs": ["albedo", "roughness", "normal", "ao", "depth"],
+            "parameters": g.side["parameters"], "settings": g.side["settings"]}
+    p.with_suffix(".json").write_text(json.dumps(side, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    return p
 
 
 def build_all(dest: Path | None = None) -> list[Path]:

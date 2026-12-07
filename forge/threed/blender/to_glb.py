@@ -96,6 +96,11 @@ try:
             "rough": pick("roughness", "_rough"), "gloss": pick("gloss"),
             "metal": pick("metalness", "metallic", "_metal"), "ao": pick("_ao", "occlusion", "ambientocclusion"),
             "opacity": pick("opacity", "alpha", "mask")}
+    # BUILD 137: the one-letter endings many game-asset packs use (T_Gun_C, _N, _R, _M, _AO)
+    ends = {"colour": ("_c", "_bc", "_d", "_basecolour"), "normal": ("_n", "_nm"), "rough": ("_r",), "metal": ("_m", "_mt")}
+    for ch, es in ends.items():
+        if not maps.get(ch):
+            maps[ch] = next((p for p in pics if any(p.stem.lower().endswith(e) for e in es)), None)
     dx = bool(maps["normal"] and ("dx" in maps["normal"].stem.lower() or "directx" in maps["normal"].stem.lower()))
 
     def wire(mat):

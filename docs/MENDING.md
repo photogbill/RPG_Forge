@@ -48,3 +48,29 @@ Through the connector: `mend.sort`, then `mend.loose` (`dry_run` first: it says 
 
 `forge.json → threed.mend`: `mend_crumb_share` (0.01), `mend_crumbs_max_share` (0.03), `mend_near_gap` (0.04),
 `mend_near_max_share` (0.25), `mend_near_drop_share` (0.02). The code is `forge/threed/mend.py`; its tests `tests/test_build131_mend.py`.
+
+## Four smaller fixes (BUILD 131 Part 1, a–d)
+
+**a. Orange in a check picture is a highlight, not a colour.** The loose-pieces check paints separate pieces orange in
+`checks.png`. A thing modelled by hand (a shelf pick, a drawn house) is made of separate parts on purpose, so for these
+the parts are never held: the line reads "a modelled thing's own parts, as its maker made them; not held", and parts
+standing well apart are pointed out for a glance. Every check picture's caption now says
+"orange = loose piece (not a colour)" and "cyan = blank glass".
+
+**b. A thing made from another thing gets a check picture too.** A broken or thrown version of a finished model
+(made by rule from the original plus damage) now runs the level, loose-pieces and glass checks, and its Review entry
+carries the check picture and the lines like everything else.
+
+**c. Where a hand prop is held.** Every hand prop gets `<model>.hold.json` beside its model: the grip point, the
+direction it points (a gun: down the barrel; a tool: towards its head), its up, its length and how sure the rule is,
+with `hold.png` (grip in red, direction in blue) to check by eye. A gun is held at its pistol grip, or a third of the
+way in from the butt when it has none (a shotgun, a crossbow). A prop over 2 m long is said not to be at a hand
+prop's real size. An entry's own `"hold": {"grip": [...], "points": [...]}` wins. It is worked out as each hand
+prop goes to Review, and `hold.write` does it for those already made.
+
+**d. A body made turned round is turned back, not made again.** Image-to-3D sometimes stands a person facing their
+side. Each body is read before its checks and skeleton: the shoulders are wider than the chest is deep (across), and
+the toes and nose stick out in front (which way). A turned body is turned back by that rule and baked into the file;
+the body as made is kept as `__as_made.glb` and the checks say "turned back by rule … not made again". When the coat
+is as deep as it is wide, or the feet are hidden, or the feet and face disagree, it is left as made and the log says
+why. `body.facing {id}` reads one body; `body.turn_back {id}` turns one already sent back and has the queue use it again.

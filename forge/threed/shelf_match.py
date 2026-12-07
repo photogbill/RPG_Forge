@@ -201,7 +201,23 @@ def _read_gltf(path: Path) -> tuple[dict, bytes | None]:
     return json.loads(path.read_text(encoding="utf-8")), None
 
 
+_BOUNDS: dict = {}
+
+
 def bounds(path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """A shelf model's box, read once per run and kept (BUILD 142: the route plan compared every unmade thing with the
+    shelf and read each model's file again for every one of them)."""
+    try:
+        k = (str(path), Path(path).stat().st_mtime)
+    except OSError:
+        return _bounds(path)
+    if k not in _BOUNDS:
+        _BOUNDS[k] = _bounds(path)
+    lo, hi = _BOUNDS[k]
+    return lo.copy(), hi.copy()
+
+
+def _bounds(path: Path) -> tuple[np.ndarray, np.ndarray]:
     """The model's box in its own units (metres for the photo-scanned shelf), from the accessors' min/max and the node
     transforms: no buffer is read."""
     G, _ = _read_gltf(path)

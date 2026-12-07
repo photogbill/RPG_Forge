@@ -150,3 +150,35 @@ def test_a_second_pass_takes_what_the_first_one_loosened(tmp_path):
     r = mend.mend_glb(src, tmp_path / "f__mended.glb")
     assert r["ok"] and r["changed"] and len(r["dropped"]) >= 2
     assert _loose(tmp_path / "f__mended.glb")["ok"]
+
+
+def test_a_modelled_things_own_parts_are_never_held_nor_painted_orange(tmp_path):
+    # a side panel a hair off the carcass, as a shelf model is built: image-to-3D's rule calls it a piece in the air
+    panel = box_mesh((0.05, 2.0, 3.0), at=(1.6, 0.4, 0.0))
+    src = save(tmp_path / "shelf.glb", [HOUSE, panel])
+    as_made = checks.run(src, None, "prop", only=("loose",))["results"][0]
+    by_hand = checks.run(src, None, "prop", only=("loose",), made_by_hand=True, out_picture=tmp_path / "c.png")["results"][0]
+    assert not as_made["ok"]
+    assert by_hand["ok"] and by_hand["made_by_hand"] and "not held" in by_hand["line"] and not by_hand.get("faces")
+
+
+def test_the_picture_outline_stands_a_thing_up_that_the_widest_support_would_lay_down():
+    """A table made upside down (top on the floor, legs in the air): its top is a wider support than its inset legs, so
+    the support rules leave it upside down; its picture (top above, legs below) turns it over — and the picture wins."""
+    parts = [box_mesh((1.0, 0.08, 0.6), at=(0.0, 0.0, 0.0))] + \
+            [box_mesh((0.06, 0.7, 0.06), at=(x, 0.08, z)) for x in (-0.3, 0.3) for z in (-0.15, 0.15)]
+    P = np.concatenate([q for q, _ in parts])
+    F, base = [], 0
+    for q, f in parts:
+        F.append(f + base)
+        base += len(q)
+    F = np.concatenate(F)
+    pic = Image.new("RGB", (400, 400), (235, 235, 235))
+    d = ImageDraw.Draw(pic)
+    d.rectangle([60, 110, 340, 132], fill=(60, 50, 40))                   # the top, seen from the side
+    for x in (130, 262):
+        d.rectangle([x, 132, x + 10, 330], fill=(60, 50, 40))             # the legs below it
+    plain = mend.choose_up(P, F, None)
+    seen = mend.choose_up(P, F, pic)
+    assert plain["choice"] != "y-"                                        # the support rules alone leave it upside down
+    assert seen["choice"] == "y-" and "outline" in seen["why"][0]
